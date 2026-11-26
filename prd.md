@@ -1,0 +1,187 @@
+# PRODUCT REQUIREMENT DOCUMENT (PRD)
+# Sistem Absensi Karyawan & Raport Pengelolaan Disiplin HRD
+
+================================================================================
+ZONA ATAS: SPESIFIKASI KEBUTUHAN PRODUK (BLUEPRINT AWAL)
+================================================================================
+
+## 1. NAMA PROJEK & PROBLEM STATEMENT
+- **Nama Aplikasi:** SI-ABSEN & RAPORT HRD (Sistem Absensi & Pengelolaan Disiplin Karyawan)
+- **Problem Statement:** 
+  Manajemen HRD kesulitan memantau kedisiplinan karyawan secara objektif, mendeteksi penurunan rasio kehadiran, serta melacak riwayat tindakan indisipliner (konseling, SP1/SP2/SP3, dan penarikan komitmen perbaikan). Seringkali catatan absensi terpisah dari berkas penindakan karyawan, sehingga evaluasi kinerja dan pembinaan tidak terstruktur.
+- **Solusi Utama:** 
+  Aplikasi terpusat berbasis Google Apps Script & Google Sheets yang otomatis menghitung **Attendance Ratio** (Rasio Kehadiran). Karyawan dengan rasio kehadiran **di bawah 98%** langsung ditandai dengan **indikator Merah Kritis**, rekapitulasi data ketidakhadiran (Alpa, Izin, Sakit) tersaji real-time, serta dilengkapi modul **Raport Pengelolaan Karyawan** untuk mencatat kronologi pembinaan (Konseling, SP1, SP2, SP3, dan Penarikan Komitmen).
+
+---
+
+## 2. PERAN PENGGUNA (USER ROLES)
+- **Admin / HRD:**
+  - Mengelola data master karyawan (NIP/ID, Nama, Departemen, Jabatan, Tanggal Masuk, Status).
+  - Melakukan input dan rekapitulasi absensi harian/periode (Hadir, Sakit, Izin, Alpa).
+  - Memantau Dashboard Metrik Rasio Kehadiran (highlight merah jika < 98%).
+  - Mencatat dan mengelola rekam jejak Raport Karyawan: Konseling, SP1, SP2, SP3, dan Penarikan Komitmen.
+  - Mencetak / Mengunduh Raport Karyawan dan Surat Peringatan / Lembar Komitmen.
+- **Manajemen / Pimpinan (Read-Only Viewer):**
+  - Melihat ringkasan grafik kehadiran per departemen dan daftar karyawan yang membutuhkan intervensi kedisiplinan.
+
+---
+
+## 3. ARSITEKTUR & LINGKUNGAN KERJA
+- **Platform Host & Database:** Google Apps Script (Backend & API) + Google Sheets (Database Spreadsheet).
+- **Frontend Framework:** Single Page Application (SPA) responsive dengan HTML5, Tailwind CSS modern via CDN, ikon SVG inline elegan (Anti-AI Human-Crafted Aesthetic).
+- **Palet Warna Desain:** Fresh Emerald & Corporate Blue (Nuansa segar profesional, kartu metrik berkontras tinggi, status indikator tegas: Emerald = Normal >=98%, Red Rose = Kritis <98%, Amber = Peringatan).
+- **Model Arsitektur:** Modular Monolith (3 Berkas Utama: `code.gs` untuk controller/backend API, `setup.gs` untuk skema & migrasi idempoten database, `index.html` untuk tampilan frontend interaktif lengkap).
+
+---
+
+## 4. ALUR KERJA APLIKASI (USER FLOW)
+1. **Layar Utama (Dashboard Metrik Eksekutif):**
+   - Menampilkan total karyawan aktif, rata-rata rasio kehadiran bulan ini, jumlah karyawan dengan rasio kritis (<98% bertanda Merah), dan total kasus pembinaan aktif (Konseling/SP/Komitmen).
+2. **Menu Rekap & Input Absensi:**
+   - HRD memilih periode (bulan & tahun) dan memasukkan/mengupdate kehadiran karyawan (Hari Kerja, Hadir, Sakit, Izin, Alpa).
+   - Sistem secara instan menghitung rasio kehadiran. Jika rasio < 98%, badge status otomatis berubah menjadi MERAH dengan peringatan "Perlu Evaluasi".
+3. **Menu Raport Pengelolaan Karyawan:**
+   - HRD memilih karyawan untuk melihat riwayat perjalanan disiplin (kronologi pembinaan).
+   - HRD dapat menambahkan catatan tindakan baru:
+     - **Konseling:** Catatan pembinaan informal / tatap muka awal.
+     - **SP1, SP2, SP3:** Penerbitan surat peringatan bertahap dengan tanggal terbit & masa berlaku.
+     - **Penarikan Komitmen:** Perjanjian kesepakatan tertulis perubahan perilaku karyawan dengan tenggat waktu evaluasi.
+   - **Fitur Export PDF Raport Individual:** Tombol khusus untuk mengunduh/mencetak dokumen resmi Raport Karyawan ke format PDF berstandar A4 yang mencakup biodata, rekap kehadiran (Hadir/Sakit/Izin/Alpa & Rasio Kehadiran), seluruh kronologi pembinaan, serta kolom tanda tangan 3 pihak (Karyawan, Atasan Langsung, HRD).
+4. **Menu Master Karyawan:**
+   - Tambah, edit, nonaktifkan data karyawan dengan ID otomatis (`EMP-YYYYMM-XXX`).
+
+---
+
+## 5. DESAIN BASIS DATA (GOOGLE SHEETS)
+*Catatan Standar ZettBOT: Nama sheet dilarang menggunakan underscore (`_`).*
+
+### Sheet 1: `DataKaryawan`
+| Indeks | Kolom | Tipe Data | Deskripsi & Contoh |
+| :--- | :--- | :--- | :--- |
+| COL[0] | `KaryawanID` | String | ID Unik Karyawan (cth: `EMP-202611-001`) |
+| COL[1] | `NIP` | String | Nomor Induk Pegawai (cth: `102938`) |
+| COL[2] | `NamaLengkap` | String | Nama Karyawan (cth: `Budi Pratama`) |
+| COL[3] | `Departemen` | String | Departemen / Divisi (cth: `Operasional`) |
+| COL[4] | `Jabatan` | String | Jabatan (cth: `Staff Logistik`) |
+| COL[5] | `NoTelepon` | String | Nomor Kontak / WA (cth: `08123456789`) |
+| COL[6] | `StatusKaryawan` | String | `Tetap`, `Kontrak`, `Probation`, `Nonaktif` |
+| COL[7] | `TanggalBergabung` | String | Format: `YYYY-MM-DD` |
+
+### Sheet 2: `LogAbsensi`
+| Indeks | Kolom | Tipe Data | Deskripsi & Contoh |
+| :--- | :--- | :--- | :--- |
+| COL[0] | `AbsensiID` | String | ID Catatan (cth: `ABS-202611-001`) |
+| COL[1] | `KaryawanID` | String | Relasi ke `DataKaryawan` |
+| COL[2] | `PeriodeBulan` | String | Format: `YYYY-MM` (cth: `2026-11`) |
+| COL[3] | `TotalHariKerja` | Number | Jumlah hari kerja efektif (cth: `22`) |
+| COL[4] | `JumlahHadir` | Number | Hari hadir tepat waktu & terlambat (cth: `20`) |
+| COL[5] | `JumlahSakit` | Number | Jumlah hari sakit (cth: `1`) |
+| COL[6] | `JumlahIzin` | Number | Jumlah hari izin resmi (cth: `0`) |
+| COL[7] | `JumlahAlpa` | Number | Jumlah hari tanpa keterangan (cth: `1`) |
+| COL[8] | `AttendanceRatio` | Number | Persentase Kehadiran (%) (cth: `90.91`) |
+| COL[9] | `StatusRasio` | String | `NORMAL` (>=98%) atau `KRITIS_MERAH` (<98%) |
+| COL[10] | `CatatanHRD` | String | Keterangan tambahan HRD |
+| COL[11] | `UpdatedAt` | String | Tanggal pembaruan data |
+
+### Sheet 3: `RaportKaryawan`
+| Indeks | Kolom | Tipe Data | Deskripsi & Contoh |
+| :--- | :--- | :--- | :--- |
+| COL[0] | `TindakanID` | String | ID Dokumen (cth: `DOC-202611-001`) |
+| COL[1] | `KaryawanID` | String | Relasi ke `DataKaryawan` |
+| COL[2] | `JenisTindakan` | String | `Konseling`, `SP1`, `SP2`, `SP3`, `Penarikan Komitmen` |
+| COL[3] | `TanggalTindakan` | String | Tanggal penetapan (cth: `2026-11-23`) |
+| COL[4] | `NomorSurat` | String | Nomor berkas resmi (cth: `SP1/HRD/XI/2026/012`) |
+| COL[5] | `PelanggaranAlasan` | String | Latar belakang masalah / pelanggaran absensi |
+| COL[6] | `PoinKomitmen` | String | Butir kesepakatan komitmen karyawan |
+| COL[7] | `MasaBerlakuHingga` | String | Tanggal evaluasi / akhir masa berlaku SP |
+| COL[8] | `StatusSanksi` | String | `Aktif`, `Selesai/Membaik`, `Eskalasi` |
+| COL[9] | `KonselorHRD` | String | Nama staf HRD / Atasan penanggung jawab |
+| COL[10] | `LampiranBukti` | String | URL / Keterangan berkas pendukung |
+| COL[11] | `CreatedAt` | String | Timestamp pembuatan sistem |
+
+---
+
+## 6. ATURAN VALIDASI & LOGIKA KHUSUS
+1. **Formula Attendance Ratio:**
+   $$\text{Attendance Ratio} = \left(\frac{\text{Jumlah Hadir}}{\text{Total Hari Kerja}}\right) \times 100\%$$
+   *Atau versi pengurangan:*
+   $$\text{Attendance Ratio} = \left(\frac{\text{Total Hari Kerja} - (\text{Alpa} + \text{Izin} + \text{Sakit})}{\text{Total Hari Kerja}}\right) \times 100\%$$
+2. **Aturan Ambang Batas 98%:**
+   - Jika $\text{Attendance Ratio} < 98.0\%$:
+     - Ditandai **BADGE MERAH** (`KRITIS`).
+     - Sistem memunculkan rekomendasi tindakan otomatis: *"Disarankan Konseling atau Penerbitan Peringatan"*.
+   - Jika $\text{Attendance Ratio} \ge 98.0\%$:
+     - Ditandai **BADGE HIJAU** (`NORMAL / TELADAN`).
+3. **Penomoran Kode Unik Otomatis (Sequential ID Generator):**
+   - Format: `EMP-YYYYMM-XXX`, `ABS-YYYYMM-XXX`, `DOC-YYYYMM-XXX`.
+   - Dihitung dari angka urut tertinggi (`MAX + 1`) di database dengan perlindungan `LockService` di Google Apps Script untuk mencegah benturan multi-user.
+4. **Integritas Waktu & Data:**
+   - Seluruh pembacaan spreadsheet menggunakan `getDisplayValues()` untuk mencegah pergeseran timezone (GMT+7 Asia/Jakarta).
+   - Penulisan data selalu diakhiri dengan `SpreadsheetApp.flush()`.
+5. **Standar Dokumen Cetak & Export PDF Raport Individual:**
+   - Format dokumen dioptimalkan untuk ukuran kertas standar A4 dengan orientasi Portrait.
+   - Dokumen mencakup: Kop Resmi Perusahaan ("LAPORAN ABSENSI & PENGELOLAAN KARYAWAN"), Identitas Lengkap Pegawai, Rekapitulasi Presensi Periode (Hadir, Sakit, Izin, Alpa & Rasio Kehadiran dengan Badge Warna Status), Tabel Riwayat Pembinaan (Konseling, SP, Komitmen), serta Kolom Tanda Tangan 3 Pihak (Karyawan, Atasan Langsung, HRD).
+   - Memiliki print stylesheet `@media print` khusus yang otomatis menyembunyikan tombol antarmuka, navbar, dan elemen interaktif sehingga hasil cetak atau penyimpanan file PDF menjadi sangat rapi, bersih, dan profesional.
+
+---
+
+## 7. RENCANA ANTARMUKA PENGGUNA (UI/UX)
+- **Header & Navbar:**
+  - Identitas Sistem "LAPORAN ABSENSI & PENGELOLAAN KARYAWAN", periode aktif, dan tombol tab:
+    1. 📊 **Dashboard** (Metrik, Ringkasan Rasio < 98%, Kasus Aktif)
+    2. 📝 **Rekap & Input Absensi** (Tabel absensi, form input/update kehadiran, filter departemen)
+    3. 📋 **Raport & Tindakan Disiplin** (Timeline konseling, pembuatan SP1-SP3, komitmen kerja)
+    4. 👥 **Data Karyawan** (Manajemen master pegawai)
+- **Komponen Visual Dashboard:**
+  - 4 Kartu Metrik Grid Responsif (Total Karyawan, Rasio Rata-Rata, Karyawan Kritis <98% [Aksen Merah], Kasus Disiplin Aktif).
+  - Quick Alert Panel: Daftar cepat nama karyawan yang rasio kehadirannya < 98% bulan ini.
+- **Komponen Raport Karyawan:**
+  - Kartu profil karyawan (NIP, Departemen, Rasio Kehadiran kumulatif).
+  - Timeline interaktif riwayat penindakan (Konseling -> SP1 -> SP2 -> SP3 -> Penarikan Komitmen).
+  - Tombol aksi: "Export PDF Raport", "Tambah Catatan Tindakan", "Buat Lembar Komitmen".
+  - **Modal Pratinjau Raport Siap Cetak (A4 Layout):** Menampilkan lembar raport formal dengan tombol "🖨️ Cetak / Simpan PDF".
+- **Desain Anti-AI Human-Crafted:**
+  - Menggunakan Ikon SVG inline tajam (Lucide/Heroicons style).
+  - Typography clean dengan font sans inter/system.
+  - Baris tabel rapi, teks tidak terpotong (fluid table typography).
+
+---
+
+## 8. KRITERIA PENGUJIAN (ACCEPTANCE CRITERIA)
+- [ ] Sheet Google Sheets terinisialisasi otomatis tanpa error saat menjalankan `setup()` (sheet: `DataKaryawan`, `LogAbsensi`, `RaportKaryawan`).
+- [ ] Fitur Safe Migration berjalan mulus (menjalankan `setup()` berulang kali tidak menghapus data pengguna yang sudah ada).
+- [ ] Input absensi berhasil menghitung nilai Attendance Ratio secara akurat.
+- [ ] Karyawan dengan rasio < 98% otomatis mendapatkan indikator warna Merah tegas di tabel maupun dashboard.
+- [ ] Form Raport Karyawan dapat mencatat Konseling, SP1, SP2, SP3, dan Penarikan Komitmen dengan nomor dokumen unik otomatis.
+- [ ] Riwayat raport per karyawan dapat difilter dan ditampilkan dalam bentuk kronologi/timeline yang rapi.
+- [ ] Fitur 'Export PDF Raport' pada masing-masing karyawan membuka tampilan dokumen A4 formal lengkap dengan rekap absensi, riwayat disiplin, dan tanda tangan 3 pihak, serta dapat disimpan langsung sebagai PDF.
+
+================================================================================
+ZONA BAWAH: MASTER CONTEXT & LOGIKA SISTEM TERKINI (LIVING CONTEXT)
+================================================================================
+- **Status Arsitektur:** Google Apps Script Web App + Google Sheets Database ("HRD ABSENSI & RAPORT") - High Performance Architecture.
+- **Skema Database Berjalan (100% Sesuai Spreadsheet Riil):**
+  - Tab `DataKaryawan` (9 Kolom: KaryawanID, NamaLengkap, Jabatan, Departemen, Email, NoTelepon, StatusKaryawan, TanggalBergabung, Masa Kerja).
+  - Tab `LogAbsensi` (13 Kolom: ID karyawan, Nama Karyawan, Nama Jabatan, Nama Departemen, PeriodeBulan, TotalHariKerja, JumlahHadir, JumlahSakit, JumlahIzin, JumlahAlpa, AttendanceRatio, StatusRasio, CatatanHRD). *Catatan: Terhubung via formula tarikan dari sheet 'M. Absensi' & 'In - Gaji.id'.*
+  - Tab `RaportKaryawan` (12 Kolom: KaryawanID, Nama Karyawan, Jabatan, Departemen, JenisTindakan, TanggalTindakan, PelanggaranAlasan, PoinKomitmen, MasaBerlakuHingga, StatusSanksi, KonselorHRD, LampiranBukti).
+- **Logika Bisnis & Performa Terkini:**
+  - Formula Status Rasio: `=IF(K58="";"";IF(K58>=98%;"Within Standard";"Below Standard"))`.
+  - Ambang batas kehadiran: `< 98% = Below Standard` (Ditandai BADGE MERAH KRITIS), `≥ 98% = Within Standard` (Ditandai BADGE HIJAU).
+  - Format periode dinamis mendeteksi isi riil sheet (contoh: `11-26` untuk periode berjalan).
+  - Jenis tindakan raport: `SP1`, `SP2`, `SP3`, `Konseling`, `Penarikan Komitmen`.
+  - Dokumen Export PDF Raport A4 Portrait resmi mencakup identitas lengkap, email, masa kerja, presensi ATR, rekam jejak sanksi, dan kolom tanda tangan 3 pihak (Pegawai, Atasan Langsung, HRD).
+  - **Arsitektur Performa Tinggi (v3.0):**
+    - Server Caching: Menggunakan `CacheService.getScriptCache()` (TTL 300 detik) untuk endpoint dashboard dan tab.
+    - Invalidasi Otomatis: Fungsi `invalidateDataCache()` otomatis membersihkan cache server saat operasi tulis (`saveKaryawan`, `saveAbsensi`, `saveRaport`, `deleteKaryawan`, `deleteAbsensi`, `deleteRaport`).
+    - Tab Lazy Loading: Initial load hanya mengambil data Dashboard. Tab Rekap Presensi, Raport, dan Data Karyawan dimuat on-demand saat tab pertama kali diklik.
+    - Zero Layout Thrashing: Seluruh perenderan tabel di frontend menggunakan batch DOM insertion (`innerHTML = rows.join('')`), meniadakan perenderan berulang di dalam loop.
+    - Index Lookup O(1): In-memory map `karyawanMap` untuk pencarian data pegawai instan tanpa perulangan array `find()`.
+    - Safe Flush: `SpreadsheetApp.flush()` hanya dieksekusi 1 kali pada operasi tulis/mutasi data, ditiadakan pada operasi baca.
+    - Guard Anti-Duplicate: State `isLoading` mencegah request ganda pada tombol refresh dan submit form.
+- **Riwayat Log Pembaruan:**
+  - [v1.0] Inisialisasi awal arsitektur dan spesifikasi sistem LAPORAN ABSENSI & PENGELOLAAN KARYAWAN.
+  - [v1.1] Penambahan modul Export PDF Raport individual per karyawan (rekap presensi + kronologi disiplin + lembar pengesahan tanda tangan).
+  - [v2.0] Penyelarasan skema 100% dengan spreadsheet riil pengguna ("HRD ABSENSI & RAPORT"), adaptasi penarikan formula LogAbsensi dari M. Absensi & In - Gaji.id, penambahan kolom Email & Masa Kerja, serta penerapan status Below/Within Standard.
+  - [v3.0] Optimasi performa menyeluruh: CacheService server caching (300s), lazy loading antar tab, batch spreadsheet reading, eliminasi flush berlebih, batch DOM insertion di frontend, dan perlindungan anti-freeze / anti-duplicate request.
+  - [v3.1] Perbaikan fitur Cetak / Simpan PDF Raport Pegawai: Mengatasi halaman putih/kosong pada Chrome Print Preview melalui restrukturisasi CSS @media print (pelepasan class no-print dari modalExportPdf, overflow visible, penataan print-color-adjust, avoid-break), serta implementasi nama file PDF otomatis dinamis: 'Laporan Absensi dan Pengelolaan - [Nama Karyawan] - [Periode].pdf'.
+  - [v3.2] Revisi Dashboard & Koreksi Mapping Departemen: Koreksi pemetaan kolom Kolom C = Nama Jabatan dan Kolom D = Nama Departemen pada LogAbsensi & setup.gs, pengelompokan Ringkasan Departemen murni berbasis Nama Departemen riil dengan normalisasi O(1) in-memory employeeMap via KaryawanID, pembatasan display tabel Below Standard maksimal 10 pegawai dengan prioritas ATR terendah (KPI card tetap menampilkan total penuh), serta integrasi search box case-insensitive instan (Nama/ID) berbasis filtering in-memory tanpa round-trip server.
