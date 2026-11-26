@@ -211,6 +211,11 @@
             </svg>
             <span>Refresh</span>
           </button>
+          <!-- Tombol Pengaturan API & Status Koneksi Backend -->
+          <button onclick="openModalApiConfig()" id="btnApiConfig" title="Konfigurasi URL Google Apps Script Web App" class="flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-1.5 rounded-lg border border-slate-700 text-xs transition duration-150">
+            <span id="apiStatusDot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="apiStatusText">API Backend</span>
+          </button>
         </div>
 
       </div>
@@ -245,6 +250,27 @@
 
     <!-- NOTIFIKASI TOAST MELAYANG -->
     <div id="toast" class="fixed bottom-6 right-6 z-50 transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none flex items-center space-x-3 px-4 py-3 rounded-xl shadow-xl border text-sm max-w-md"></div>
+
+    <!-- BANNER PERINGATAN KONEKSI API / ERROR -->
+    <div id="apiErrorBanner" class="hidden mb-6 bg-rose-50 border border-rose-200 rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-rose-800 shadow-sm">
+      <div class="flex items-start space-x-3">
+        <div class="p-2 bg-rose-100 rounded-lg shrink-0 mt-0.5">
+          <svg class="w-5 h-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+        </div>
+        <div>
+          <h3 id="apiErrorTitle" class="text-sm font-bold text-rose-900">Gagal Menghubungkan ke Google Spreadsheet</h3>
+          <p id="apiErrorMessage" class="text-xs text-rose-700 mt-0.5">Pastikan URL Apps Script Web App sudah di-deploy dengan akses 'Anyone' dan URL sudah dimasukkan dengan benar.</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-2 shrink-0">
+        <button onclick="openModalApiConfig()" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold px-3 py-1.5 rounded-xl shadow-sm transition">
+          Atur URL API
+        </button>
+        <button onclick="fetchLatestData(true)" class="bg-white hover:bg-rose-100 text-rose-700 border border-rose-300 text-xs font-semibold px-3 py-1.5 rounded-xl transition">
+          Coba Lagi
+        </button>
+      </div>
+    </div>
 
     <!-- ================= 1. TAB DASHBOARD ================= -->
     <section id="tab-dashboard" class="tab-content active space-y-6">
@@ -515,6 +541,54 @@
     </section>
 
   </main>
+
+  <!-- ================= MODAL KONFIGURASI API BACKEND GOOGLE APPS SCRIPT ================= -->
+  <div id="modalApiConfig" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
+      <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
+            ⚙️
+          </div>
+          <div>
+            <h3 class="text-base font-bold text-slate-800">Pengaturan API Google Apps Script</h3>
+            <p class="text-xs text-slate-500">Hubungkan frontend Vercel ke database Google Spreadsheet</p>
+          </div>
+        </div>
+        <button onclick="closeModalApiConfig()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="py-4 space-y-4">
+        <div>
+          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+            URL Web App Apps Script (Exec)
+          </label>
+          <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs font-mono p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 bg-slate-50/50">
+          <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+            Dapatkan URL ini dari menu <strong>Deploy &gt; Kelola Deployment</strong> di Google Apps Script Anda. Pastikan opsi <em>Who has access</em> disetel ke <strong>Anyone</strong>.
+          </p>
+        </div>
+
+        <div id="apiTestResult" class="hidden text-xs p-3 rounded-xl border"></div>
+      </div>
+
+      <div class="flex items-center justify-between pt-4 border-t border-slate-100">
+        <button onclick="testApiConnection()" id="btnTestApi" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl border border-emerald-200 transition">
+          Tes Koneksi
+        </button>
+        <div class="flex items-center space-x-2">
+          <button onclick="closeModalApiConfig()" class="text-xs font-semibold text-slate-600 hover:text-slate-800 px-4 py-2 rounded-xl hover:bg-slate-100 transition">
+            Batal
+          </button>
+          <button onclick="saveApiUrlFromModal()" class="text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-xl shadow-sm transition">
+            Simpan & Sinkronkan
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- ================= MODAL PRATINJAU EXPORT PDF RAPORT KARYAWAN ================= -->
   <div id="modalExportPdf" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 hidden">
@@ -804,50 +878,311 @@
       isGAS: (typeof google !== 'undefined' && google.script && google.script.run)
     };
 
-    // Data Simulasi Riil Sesuai Foto Spreadsheet Pengguna (Preview Mode)
-    var localMockData = {
-      karyawan: [
-        { id: "20611260113", nama: "Lucki Indra Lukmana", jabatan: "Pit Control Foreman", departemen: "Engineering", email: "luckiindra55@gmail.com", telepon: "88210390891", status: "Tetap", tanggalBergabung: "11 Nov 2026", masaKerja: "0 Tahun 0 Bulan 12 Hari" },
-        { id: "20611260114", nama: "M hasan Ihsan", jabatan: "Production Dept Head", departemen: "Production", email: "mhasanihsan5@gmail.com", telepon: "85393364409", status: "Tetap", tanggalBergabung: "11 Nov 2026", masaKerja: "0 Tahun 0 Bulan 12 Hari" },
-        { id: "20611260116", nama: "Muhamad Tedi", jabatan: "Dumpman", departemen: "Production", email: "muhamadtedi2809@gmail.com", telepon: "81879124704", status: "Tetap", tanggalBergabung: "12 Nov 2026", masaKerja: "0 Tahun 0 Bulan 11 Hari" },
-        { id: "20611260117", nama: "Hariswatul Iskandar", jabatan: "Security", departemen: "CSR & ER", email: "iskandarhariswatul@gmail.com", telepon: "81274978463", status: "Tetap", tanggalBergabung: "12 Nov 2026", masaKerja: "0 Tahun 0 Bulan 11 Hari" },
-        { id: "2101240219", nama: "Devara Azaria Nurhidayat", jabatan: "Mechanic - M1", departemen: "Plant", email: "devar1901@gmail.com", telepon: "81515862003", status: "Tetap", tanggalBergabung: "30 Jan 2024", masaKerja: "2 Tahun 9 Bulan 24 Hari" },
-        { id: "2601260498", nama: "Kardoso Hindrik Pirmando", jabatan: "Operator Wide Body DT", departemen: "Production", email: "kardoso@gmail.com", telepon: "081234567890", status: "Tetap", tanggalBergabung: "01 Jan 2026", masaKerja: "0 Tahun 10 Bulan" },
-        { id: "2001260499", nama: "Juntri Saputra", jabatan: "Operator Wide Body DT", departemen: "Production", email: "juntri@gmail.com", telepon: "081234567891", status: "Tetap", tanggalBergabung: "01 Jan 2026", masaKerja: "0 Tahun 10 Bulan" },
-        { id: "2602250353", nama: "Jumhadi", jabatan: "Mechanic - M1", departemen: "Plant", email: "jumhadi@gmail.com", telepon: "081234567892", status: "Tetap", tanggalBergabung: "25 Feb 2025", masaKerja: "1 Tahun 8 Bulan" },
-        { id: "2002250360", nama: "Yulhaidir", jabatan: "Electric - M2", departemen: "Plant", email: "yulhaidir@gmail.com", telepon: "081234567893", status: "Tetap", tanggalBergabung: "25 Feb 2025", masaKerja: "1 Tahun 8 Bulan" },
-        { id: "2603250371", nama: "Tipen Kaidi", jabatan: "Operator Terex TSS", departemen: "Production", email: "tipen@gmail.com", telepon: "081234567894", status: "Tetap", tanggalBergabung: "25 Mar 2025", masaKerja: "1 Tahun 7 Bulan" },
-        { id: "2609250406", nama: "Suyoto", jabatan: "Operator Excavator 50 Ton", departemen: "Production", email: "suyoto@gmail.com", telepon: "081234567895", status: "Tetap", tanggalBergabung: "25 Sep 2025", masaKerja: "1 Tahun 1 Bulan" }
-      ],
-      absensi: [
-        { id: "2601260498_11-26", karyawanId: "2601260498", nama: "Kardoso Hindrik Pirmando", departemen: "Production", jabatan: "Operator Wide Body DT", periode: "11-26", hariKerja: 31, hadir: 24, sakit: 0, izin: 0, alpa: 1, ratio: 96, statusRasio: "Below Standard", catatan: "Pengelolaan" },
-        { id: "2001260499_11-26", karyawanId: "2001260499", nama: "Juntri Saputra", departemen: "Production", jabatan: "Operator Wide Body DT", periode: "11-26", hariKerja: 31, hadir: 16, sakit: 0, izin: 0, alpa: 0, ratio: 100, statusRasio: "Within Standard", catatan: "-" },
-        { id: "2602250353_11-26", karyawanId: "2602250353", nama: "Jumhadi", departemen: "Plant", jabatan: "Mechanic - M1", periode: "11-26", hariKerja: 31, hadir: 30, sakit: 1, izin: 0, alpa: 0, ratio: 97, statusRasio: "Below Standard", catatan: "Home Visit" },
-        { id: "2002250360_11-26", karyawanId: "2002250360", nama: "Yulhaidir", departemen: "Plant", jabatan: "Electric - M2", periode: "11-26", hariKerja: 31, hadir: 30, sakit: 1, izin: 0, alpa: 0, ratio: 97, statusRasio: "Below Standard", catatan: "Home Visit" },
-        { id: "2603250368_11-26", karyawanId: "2603250368", nama: "Rahmal", departemen: "Production", jabatan: "Operator Excavator 40 Ton", periode: "11-26", hariKerja: 31, hadir: 27, sakit: 1, izin: 0, alpa: 0, ratio: 96, statusRasio: "Below Standard", catatan: "Home Visit" },
-        { id: "2603260509_11-26", karyawanId: "2603260509", nama: "Benny Herawan", departemen: "Production", jabatan: "Operator Excavator 80 Ton", periode: "11-26", hariKerja: 31, hadir: 21, sakit: 1, izin: 0, alpa: 0, ratio: 85, statusRasio: "Below Standard", catatan: "Home Visit" },
-        { id: "2605260515_11-26", karyawanId: "2605260515", nama: "Suryani", departemen: "HSE", jabatan: "HSE Section Head", periode: "11-26", hariKerja: 31, hadir: 30, sakit: 1, izin: 0, alpa: 0, ratio: 97, statusRasio: "Below Standard", catatan: "Home Visit" }
-      ],
-      raport: [
-        { id: "RAP-1", karyawanId: "2603250371", nama: "TIPEN KAIDI", jabatan: "OPERATOR TEREX TSS", departemen: "PRODUCTION", jenis: "SP1", tanggal: "4-Sep-2026", alasan: "PULANG KARENA SAKIT TGL 05/09/26 NS", komitmen: "Terlampir pada File", masaBerlaku: "2026-12-03", statusSanksi: "Aktif", konselor: "Feny Septiani (OC)", lampiran: "-" },
-        { id: "RAP-2", karyawanId: "2609250406", nama: "SUYOTO", jabatan: "OPERATOR EXCAVATOR 50 TON", departemen: "PRODUCTION", jenis: "SP1", tanggal: "4-Sep-2026", alasan: "SAKIT TGL 06/09/26 NS", komitmen: "Terlampir pada File", masaBerlaku: "2026-12-03", statusSanksi: "Aktif", konselor: "Feny Septiani (OC)", lampiran: "-" },
-        { id: "RAP-3", karyawanId: "2608260472", nama: "DEKA PUTRA", jabatan: "OPERATOR SANY", departemen: "PRODUCTION", jenis: "SP1", tanggal: "16-Sep-2026", alasan: "Izin Tidak Sah Tanggal 12/09/2026", komitmen: "Terlampir pada File", masaBerlaku: "2026-12-15", statusSanksi: "Aktif", konselor: "Feny Septiani (OC)", lampiran: "-" },
-        { id: "RAP-4", karyawanId: "2607240081", nama: "MAYKO JOHAN", jabatan: "OPERATOR SANY", departemen: "PRODUCTION", jenis: "SP1", tanggal: "24-Sep-2026", alasan: "Eksident Pelanggaran SHE", komitmen: "Terlampir pada File", masaBerlaku: "2026-12-23", statusSanksi: "Aktif", konselor: "Feny Septiani (OC)", lampiran: "-" },
-        { id: "RAP-5", karyawanId: "2607240083", nama: "RICKY NUGRAHA", jabatan: "OPERATOR SANY", departemen: "PRODUCTION", jenis: "SP3", tanggal: "2-Agu-2025", alasan: "INDISIPLINER", komitmen: "-", masaBerlaku: "2025-10-31", statusSanksi: "Non Aktif", konselor: "HRD Periode Kemarin", lampiran: "-" }
-      ]
-    };
+    /**
+     * ================================================================================
+     * KONFIGURASI REST API GOOGLE APPS SCRIPT WEB APP
+     * ================================================================================
+     * Mengalirkan data aktual dari Google Spreadsheet ke frontend Vercel
+     */
+    var API_BASE_URL = ""; // Dapat diisi URL /exec atau melalui modal pengaturan
+
+    function getActiveApiUrl() {
+      var stored = localStorage.getItem("HRIS_API_URL");
+      if (stored && stored.trim()) return stored.trim();
+      return (API_BASE_URL || "").trim();
+    }
+
+    function setActiveApiUrl(url) {
+      if (url && url.trim()) {
+        localStorage.setItem("HRIS_API_URL", url.trim());
+      } else {
+        localStorage.removeItem("HRIS_API_URL");
+      }
+      updateApiStatusIndicator();
+    }
+
+    function updateApiStatusIndicator(state) {
+      var dot = document.getElementById("apiStatusDot");
+      var txt = document.getElementById("apiStatusText");
+      if (!dot || !txt) return;
+
+      if (state === "loading") {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+        txt.innerText = "Menghubungkan...";
+      } else if (state === "error") {
+        dot.className = "w-2 h-2 rounded-full bg-rose-500";
+        txt.innerText = "API Terputus";
+      } else if (state === "not_configured") {
+        dot.className = "w-2 h-2 rounded-full bg-rose-400";
+        txt.innerText = "Atur URL API";
+      } else {
+        var currentUrl = getActiveApiUrl();
+        if (currentUrl || appState.isGAS) {
+          dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          txt.innerText = "API Terhubung";
+        } else {
+          dot.className = "w-2 h-2 rounded-full bg-amber-400";
+          txt.innerText = "API Belum Diatur";
+        }
+      }
+    }
+
+    function showApiErrorBanner(title, message) {
+      var banner = document.getElementById("apiErrorBanner");
+      var titleEl = document.getElementById("apiErrorTitle");
+      var msgEl = document.getElementById("apiErrorMessage");
+      if (banner) {
+        if (titleEl && title) titleEl.innerText = title;
+        if (msgEl && message) msgEl.innerText = message;
+        banner.classList.remove("hidden");
+      }
+    }
+
+    function hideApiErrorBanner() {
+      var banner = document.getElementById("apiErrorBanner");
+      if (banner) banner.classList.add("hidden");
+    }
+
+    function openModalApiConfig() {
+      var input = document.getElementById("inputApiUrl");
+      if (input) input.value = getActiveApiUrl();
+      var resDiv = document.getElementById("apiTestResult");
+      if (resDiv) {
+        resDiv.classList.add("hidden");
+        resDiv.innerHTML = "";
+      }
+      var modal = document.getElementById("modalApiConfig");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeModalApiConfig() {
+      var modal = document.getElementById("modalApiConfig");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function testApiConnection() {
+      var input = document.getElementById("inputApiUrl");
+      var resDiv = document.getElementById("apiTestResult");
+      var btnTest = document.getElementById("btnTestApi");
+      var url = input ? input.value.trim() : "";
+
+      if (!url) {
+        if (resDiv) {
+          resDiv.className = "text-xs p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-700 block";
+          resDiv.innerText = "Silakan masukkan URL Web App Google Apps Script terlebih dahulu.";
+        }
+        return;
+      }
+
+      if (btnTest) {
+        btnTest.disabled = true;
+        btnTest.innerText = "Menguji...";
+      }
+      if (resDiv) {
+        resDiv.className = "text-xs p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-700 block";
+        resDiv.innerText = "Menghubungkan ke API Google Apps Script...";
+      }
+
+      try {
+        var pingUrl = url + (url.indexOf("?") === -1 ? "?" : "&") + "action=ping&_t=" + Date.now();
+        var response = await fetch(pingUrl, {
+          method: "GET",
+          mode: "cors",
+          redirect: "follow"
+        });
+        var data = await response.json();
+        if (data && data.success) {
+          if (resDiv) {
+            resDiv.className = "text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800 block";
+            resDiv.innerHTML = "<strong>✅ Koneksi Berhasil!</strong><br>" + (data.message || "API aktif.") + " (Server: " + (data.serverTime || "-") + ")";
+          }
+        } else {
+          throw new Error(data && data.message ? data.message : "Respon tidak valid dari server.");
+        }
+      } catch (err) {
+        if (resDiv) {
+          resDiv.className = "text-xs p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-800 block";
+          resDiv.innerHTML = "<strong>❌ Gagal Terhubung:</strong> " + err.message + "<br><span class='text-[10px] text-rose-600'>Pastikan deployment disetel ke 'Who has access: Anyone' dan URL berakhiran /exec.</span>";
+        }
+      } finally {
+        if (btnTest) {
+          btnTest.disabled = false;
+          btnTest.innerText = "Tes Koneksi";
+        }
+      }
+    }
+
+    function saveApiUrlFromModal() {
+      var input = document.getElementById("inputApiUrl");
+      var url = input ? input.value.trim() : "";
+      setActiveApiUrl(url);
+      closeModalApiConfig();
+      showToast("URL API tersimpan. Memuat data real dari Google Spreadsheet...", "success");
+      appState.loadedTabs.dashboard = false;
+      appState.loadedTabs.absensi = false;
+      appState.loadedTabs.raport = false;
+      appState.loadedTabs.karyawan = false;
+      loadDashboardData(true);
+    }
+
+    /**
+     * ================================================================================
+     * UNIVERSAL REST API CLIENT (FETCH FOR VERCEL & GOOGLE.SCRIPT.RUN FALLBACK)
+     * ================================================================================
+     */
+    async function callApi(action, options) {
+      options = options || {};
+      var method = (options.method || "GET").toUpperCase();
+      var params = options.params || {};
+      var payload = options.payload || null;
+      var apiUrl = getActiveApiUrl();
+
+      // 1. Direct call jika dibuka di dalam Google Apps Script tanpa API eksternal
+      if (!apiUrl && appState.isGAS) {
+        return callGasDirect(action, params, payload);
+      }
+
+      // 2. Jika di Vercel tapi URL belum disetel
+      if (!apiUrl) {
+        updateApiStatusIndicator("not_configured");
+        var errorMsg = "URL API Google Apps Script belum dikonfigurasi. Klik tombol 'API Backend' di kanan atas untuk memasukkan URL Web App deployment Anda.";
+        showApiErrorBanner("API Google Apps Script Belum Dikonfigurasi", errorMsg);
+        throw new Error(errorMsg);
+      }
+
+      updateApiStatusIndicator("loading");
+
+      // 3. HTTP GET
+      if (method === "GET") {
+        var queryParts = ["action=" + encodeURIComponent(action), "_t=" + Date.now()];
+        for (var key in params) {
+          if (params.hasOwnProperty(key) && params[key] !== undefined && params[key] !== null) {
+            queryParts.push(encodeURIComponent(key) + "=" + encodeURIComponent(params[key]));
+          }
+        }
+        var fullUrl = apiUrl + (apiUrl.indexOf("?") === -1 ? "?" : "&") + queryParts.join("&");
+
+        try {
+          var res = await fetch(fullUrl, {
+            method: "GET",
+            mode: "cors",
+            redirect: "follow"
+          });
+
+          if (!res.ok) {
+            throw new Error("HTTP " + res.status + " " + res.statusText);
+          }
+
+          var json = await res.json();
+          updateApiStatusIndicator("online");
+          hideApiErrorBanner();
+          return json;
+        } catch (err) {
+          updateApiStatusIndicator("error");
+          showApiErrorBanner("Gagal Mengambil Data Real", "Kesalahan koneksi API: " + err.message + ". Pastikan Apps Script Web App di-deploy dengan akses 'Anyone'.");
+          throw err;
+        }
+      }
+
+      // 4. HTTP POST (Menggunakan text/plain agar browser tidak mengirim preflight OPTIONS CORS)
+      if (method === "POST") {
+        var postBody = JSON.stringify({
+          action: action,
+          payload: payload || {}
+        });
+
+        try {
+          var postRes = await fetch(apiUrl, {
+            method: "POST",
+            mode: "cors",
+            redirect: "follow",
+            headers: {
+              "Content-Type": "text/plain;charset=utf-8"
+            },
+            body: postBody
+          });
+
+          if (!postRes.ok) {
+            throw new Error("HTTP POST " + postRes.status + " " + postRes.statusText);
+          }
+
+          var postJson = await postRes.json();
+          updateApiStatusIndicator("online");
+          hideApiErrorBanner();
+          return postJson;
+        } catch (err) {
+          updateApiStatusIndicator("error");
+          showApiErrorBanner("Gagal Menyimpan Data ke Server", "Gagal mengirim data: " + err.message);
+          throw err;
+        }
+      }
+    }
+
+    function callGasDirect(action, params, payload) {
+      return new Promise(function(resolve, reject) {
+        if (!appState.isGAS) {
+          reject(new Error("Lingkungan Google Apps Script tidak terdeteksi."));
+          return;
+        }
+
+        var runner = google.script.run
+          .withSuccessHandler(function(response) { resolve(response); })
+          .withFailureHandler(function(err) { reject(err); });
+
+        if (action === "dashboard") {
+          runner.getDashboardData(params.periode, !!params.bypassCache);
+        } else if (action === "employees" || action === "karyawan") {
+          runner.getKaryawanData(!!params.bypassCache);
+        } else if (action === "attendance" || action === "absensi") {
+          runner.getAbsensiData(params.periode, !!params.bypassCache);
+        } else if (action === "reports" || action === "raport") {
+          runner.getRaportData(!!params.bypassCache);
+        } else if (action === "initial") {
+          runner.getInitialData(!!params.bypassCache);
+        } else if (action === "saveKaryawan") {
+          runner.saveKaryawan(payload);
+        } else if (action === "deleteKaryawan") {
+          runner.deleteKaryawan(payload.karyawanId || payload.id);
+        } else if (action === "saveAbsensi") {
+          runner.saveAbsensi(payload);
+        } else if (action === "deleteAbsensi") {
+          runner.deleteAbsensi(payload.karyawanId, payload.periode);
+        } else if (action === "saveRaport") {
+          runner.saveRaport(payload);
+        } else if (action === "deleteRaport") {
+          runner.deleteRaport(payload.rowIndex || payload.id);
+        } else {
+          reject(new Error("Action GAS tidak dikenali: " + action));
+        }
+      });
+    }
+
+    function renderEmptyDashboardState(msg) {
+      var kpiTotal = document.getElementById("kpiTotalPegawai");
+      var kpiAvg = document.getElementById("kpiAvgRatio");
+      var kpiBelow = document.getElementById("kpiBelowCount");
+      var kpiRaport = document.getElementById("kpiTotalRaport");
+      if (kpiTotal) kpiTotal.innerText = "-";
+      if (kpiAvg) kpiAvg.innerText = "-%";
+      if (kpiBelow) kpiBelow.innerText = "-";
+      if (kpiRaport) kpiRaport.innerText = "-";
+
+      var tbody = document.getElementById("tbodyKritisList");
+      if (tbody) {
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-xs text-rose-500 font-medium"><div class="max-w-md mx-auto space-y-2"><p>⚠️ ' + (msg || "Data belum dapat dimuat dari Google Spreadsheet.") + '</p><p class="text-[11px] text-slate-500">Silakan klik tombol <strong>API Backend</strong> di pojok kanan atas untuk memastikan URL Web App Google Apps Script telah disetel.</p></div></td></tr>';
+      }
+    }
 
     // Inisialisasi Saat Dokumen Dimuat (Lazy Loading Pertama: Hanya Dashboard)
     document.addEventListener("DOMContentLoaded", function() {
-      // Inisialisasi awal lookup map untuk standalone preview
-      localMockData.karyawan.forEach(function(k) { appState.karyawanMap[k.id] = k; });
+      updateApiStatusIndicator();
       loadDashboardData(false);
     });
 
     /**
-     * Mengambil Data Khusus Dashboard (Fast Initial Page Load)
+     * Mengambil Data Khusus Dashboard (Fast Initial Page Load via REST API)
      */
-    function loadDashboardData(isRefresh, callback) {
+    async function loadDashboardData(isRefresh, callback) {
       if (appState.isLoading) return;
       appState.isLoading = true;
 
@@ -856,213 +1191,129 @@
       if (icon) icon.classList.add("animate-spin");
       if (btn) btn.disabled = true;
 
-      if (appState.isGAS) {
-        google.script.run
-          .withSuccessHandler(function(response) {
-            appState.isLoading = false;
-            if (icon) icon.classList.remove("animate-spin");
-            if (btn) btn.disabled = false;
+      try {
+        var response = await callApi("dashboard", {
+          params: {
+            periode: appState.selectedPeriode,
+            bypassCache: isRefresh ? "true" : "false"
+          }
+        });
 
-            if (response && response.success) {
-              var d = response.data;
-              appState.dashboardData = d;
-              if (d.periods && d.periods.length > 0) {
-                appState.periods = d.periods;
-                if (!appState.selectedPeriode || appState.periods.indexOf(appState.selectedPeriode) === -1) {
-                  appState.selectedPeriode = d.defaultPeriode || d.periods[0];
-                }
-              }
-              if (d.karyawanLookup && d.karyawanLookup.length > 0) {
-                appState.karyawanLookup = d.karyawanLookup;
-                d.karyawanLookup.forEach(function(k) {
-                  appState.karyawanMap[k.id] = k;
-                });
-              }
-              appState.loadedTabs.dashboard = true;
-              populateDropdowns();
-              renderDashboard();
-              if (callback) callback();
-              if (isRefresh) showToast("Data dashboard berhasil disinkronkan!", "success");
-            } else {
-              showToast("Gagal memuat dashboard: " + (response ? response.message : "Error"), "error");
+        if (response && response.success) {
+          var d = response.data;
+          appState.dashboardData = d;
+          if (d.periods && d.periods.length > 0) {
+            appState.periods = d.periods;
+            if (!appState.selectedPeriode || appState.periods.indexOf(appState.selectedPeriode) === -1) {
+              appState.selectedPeriode = d.defaultPeriode || d.periods[0];
             }
-          })
-          .withFailureHandler(function(err) {
-            appState.isLoading = false;
-            if (icon) icon.classList.remove("animate-spin");
-            if (btn) btn.disabled = false;
-            showToast("Koneksi gagal: " + err.toString(), "error");
-          })
-          .getDashboardData(appState.selectedPeriode, isRefresh);
-      } else {
-        // Fallback Standalone / Preview Mode
-        setTimeout(function() {
-          appState.isLoading = false;
-          if (icon) icon.classList.remove("animate-spin");
-          if (btn) btn.disabled = false;
-
-          appState.karyawan = localMockData.karyawan;
-          appState.absensi = localMockData.absensi;
-          appState.raport = localMockData.raport;
-          appState.periods = ["11-26"];
-          appState.selectedPeriode = "11-26";
-          appState.karyawan.forEach(function(k) { appState.karyawanMap[k.id] = k; });
-
-          var filteredAbsensi = appState.absensi.filter(function(a) { return a.periode === appState.selectedPeriode; });
-          var totalRasio = 0;
-          var countKritis = 0;
-          var belowList = [];
-          filteredAbsensi.forEach(function(a) {
-            totalRasio += (parseFloat(a.ratio) || 0);
-            if (a.statusRasio === "Below Standard" || a.ratio < 98.0) {
-              countKritis++;
-              belowList.push(a);
-            }
-          });
-
-          belowList.sort(function(a, b) { return a.ratio - b.ratio; });
-
-          var avgRasio = filteredAbsensi.length > 0 ? (totalRasio / filteredAbsensi.length).toFixed(1) : "0";
-
-          appState.dashboardData = {
-            summary: {
-              totalKaryawan: appState.karyawan.length,
-              avgRatio: avgRasio,
-              countKritis: countKritis,
-              totalRaport: appState.raport.length
-            },
-            belowStandard: belowList,
-            deptSummary: [
-              { name: "CSR & ER", count: 1, avgHadir: 0, avgRatio: "0.0", isUnder: true },
-              { name: "Engineering", count: 1, avgHadir: 0, avgRatio: "0.0", isUnder: true },
-              { name: "HSE", count: 1, avgHadir: 30, avgRatio: "97.0", isUnder: true },
-              { name: "Plant", count: 3, avgHadir: 30, avgRatio: "97.0", isUnder: true },
-              { name: "Production", count: 5, avgHadir: 22, avgRatio: "95.5", isUnder: true }
-            ],
-            periods: ["11-26"],
-            defaultPeriode: "11-26",
-            karyawanLookup: appState.karyawan.map(function(k) { return { id: k.id, nama: k.nama, departemen: k.departemen, jabatan: k.jabatan }; })
-          };
-          appState.karyawanLookup = appState.dashboardData.karyawanLookup;
+          }
+          if (d.karyawanLookup && d.karyawanLookup.length > 0) {
+            appState.karyawanLookup = d.karyawanLookup;
+            d.karyawanLookup.forEach(function(k) {
+              appState.karyawanMap[k.id] = k;
+            });
+          }
           appState.loadedTabs.dashboard = true;
           populateDropdowns();
           renderDashboard();
           if (callback) callback();
-          if (isRefresh) showToast("Data dashboard berhasil dimuat (Preview Mode)!", "success");
-        }, 150);
+          if (isRefresh) showToast("Data dashboard berhasil disinkronkan dari Google Spreadsheet!", "success");
+        } else {
+          var errMsg = response && response.message ? response.message : "Gagal memuat data dashboard.";
+          showToast(errMsg, "error");
+          showApiErrorBanner("Gagal Memuat Dashboard", errMsg);
+          renderEmptyDashboardState(errMsg);
+        }
+      } catch (err) {
+        console.error("Dashboard error:", err);
+        showToast("Koneksi gagal: " + err.message, "error");
+        renderEmptyDashboardState(err.message);
+      } finally {
+        appState.isLoading = false;
+        if (icon) icon.classList.remove("animate-spin");
+        if (btn) btn.disabled = false;
       }
     }
 
     /**
-     * Lazy Load Data Spesifik Tab saat Dibuka (On-Demand Fetching)
+     * Lazy Load Data Spesifik Tab saat Dibuka (On-Demand Fetching via REST API)
      */
-    function loadTabData(tabName, callback) {
+    async function loadTabData(tabName, callback) {
       if (appState.isLoading) return;
       appState.isLoading = true;
 
-      if (tabName === "absensi") {
-        var tbody = document.getElementById("tbodyAbsensi");
-        if (tbody) {
-          tbody.innerHTML = '<tr><td colspan="11" class="py-12 text-center text-xs text-slate-400"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat data rekap presensi & ATR...</span></div></td></tr>';
-        }
+      try {
+        if (tabName === "absensi") {
+          var tbody = document.getElementById("tbodyAbsensi");
+          if (tbody) {
+            tbody.innerHTML = '<tr><td colspan="11" class="py-12 text-center text-xs text-slate-400"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat data rekap presensi & ATR real dari Google Spreadsheet...</span></div></td></tr>';
+          }
 
-        if (appState.isGAS) {
-          google.script.run
-            .withSuccessHandler(function(res) {
-              appState.isLoading = false;
-              if (res && res.success) {
-                appState.absensi = res.data || [];
-                appState.loadedTabs.absensi = true;
-                renderAbsensiTable();
-                if (callback) callback();
-              } else {
-                showToast("Gagal memuat absensi: " + (res ? res.message : "Error"), "error");
-              }
-            })
-            .withFailureHandler(function(err) {
-              appState.isLoading = false;
-              showToast("Koneksi gagal: " + err.toString(), "error");
-            })
-            .getAbsensiData(appState.selectedPeriode, false);
-        } else {
-          setTimeout(function() {
-            appState.isLoading = false;
-            appState.absensi = localMockData.absensi;
+          var res = await callApi("attendance", {
+            params: { periode: appState.selectedPeriode }
+          });
+
+          if (res && res.success) {
+            appState.absensi = res.data || [];
             appState.loadedTabs.absensi = true;
             renderAbsensiTable();
             if (callback) callback();
-          }, 150);
-        }
-      } else if (tabName === "raport") {
-        var cont = document.getElementById("raportContainer");
-        if (cont) {
-          cont.innerHTML = '<div class="bg-white rounded-2xl p-12 border border-slate-200 text-center text-xs text-slate-400"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat raport pengelolaan karyawan...</span></div></div>';
-        }
+          } else {
+            var errMsg = res && res.message ? res.message : "Gagal memuat data absensi.";
+            showToast(errMsg, "error");
+            if (tbody) {
+              tbody.innerHTML = '<tr><td colspan="11" class="py-8 text-center text-xs text-rose-500 font-medium">⚠️ ' + errMsg + '</td></tr>';
+            }
+          }
+        } else if (tabName === "raport") {
+          var cont = document.getElementById("raportContainer");
+          if (cont) {
+            cont.innerHTML = '<div class="bg-white rounded-2xl p-12 border border-slate-200 text-center text-xs text-slate-400"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat data raport pengelolaan karyawan real dari Google Spreadsheet...</span></div></div>';
+          }
 
-        if (appState.isGAS) {
-          google.script.run
-            .withSuccessHandler(function(res) {
-              appState.isLoading = false;
-              if (res && res.success) {
-                appState.raport = res.data || [];
-                appState.loadedTabs.raport = true;
-                renderRaportView();
-                if (callback) callback();
-              } else {
-                showToast("Gagal memuat raport: " + (res ? res.message : "Error"), "error");
-              }
-            })
-            .withFailureHandler(function(err) {
-              appState.isLoading = false;
-              showToast("Koneksi gagal: " + err.toString(), "error");
-            })
-            .getRaportData(false);
-        } else {
-          setTimeout(function() {
-            appState.isLoading = false;
-            appState.raport = localMockData.raport;
+          var resRaport = await callApi("reports");
+
+          if (resRaport && resRaport.success) {
+            appState.raport = resRaport.data || [];
             appState.loadedTabs.raport = true;
             renderRaportView();
             if (callback) callback();
-          }, 150);
-        }
-      } else if (tabName === "karyawan") {
-        var tbodyK = document.getElementById("tbodyKaryawan");
-        if (tbodyK) {
-          tbodyK.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat master data karyawan...</span></div></td></tr>';
-        }
+          } else {
+            var errMsgR = resRaport && resRaport.message ? resRaport.message : "Gagal memuat raport.";
+            showToast(errMsgR, "error");
+            if (cont) {
+              cont.innerHTML = '<div class="bg-white rounded-2xl p-8 border border-rose-200 text-center text-xs text-rose-500 font-medium">⚠️ ' + errMsgR + '</div>';
+            }
+          }
+        } else if (tabName === "karyawan") {
+          var tbodyK = document.getElementById("tbodyKaryawan");
+          if (tbodyK) {
+            tbodyK.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat 400+ master data karyawan aktual dari Google Spreadsheet...</span></div></td></tr>';
+          }
 
-        if (appState.isGAS) {
-          google.script.run
-            .withSuccessHandler(function(res) {
-              appState.isLoading = false;
-              if (res && res.success) {
-                appState.karyawan = res.data || [];
-                appState.karyawan.forEach(function(k) { appState.karyawanMap[k.id] = k; });
-                appState.loadedTabs.karyawan = true;
-                populateDropdowns();
-                renderKaryawanTable();
-                if (callback) callback();
-              } else {
-                showToast("Gagal memuat data pegawai: " + (res ? res.message : "Error"), "error");
-              }
-            })
-            .withFailureHandler(function(err) {
-              appState.isLoading = false;
-              showToast("Koneksi gagal: " + err.toString(), "error");
-            })
-            .getKaryawanData(false);
-        } else {
-          setTimeout(function() {
-            appState.isLoading = false;
-            appState.karyawan = localMockData.karyawan;
+          var resKary = await callApi("employees");
+
+          if (resKary && resKary.success) {
+            appState.karyawan = resKary.data || [];
             appState.karyawan.forEach(function(k) { appState.karyawanMap[k.id] = k; });
             appState.loadedTabs.karyawan = true;
             populateDropdowns();
             renderKaryawanTable();
             if (callback) callback();
-          }, 150);
+          } else {
+            var errMsgK = resKary && resKary.message ? resKary.message : "Gagal memuat data pegawai.";
+            showToast(errMsgK, "error");
+            if (tbodyK) {
+              tbodyK.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-xs text-rose-500 font-medium">⚠️ ' + errMsgK + '</td></tr>';
+            }
+          }
         }
+      } catch (err) {
+        console.error("Tab data error:", err);
+        showToast("Koneksi gagal: " + err.message, "error");
+      } finally {
+        appState.isLoading = false;
       }
     }
 
@@ -1818,7 +2069,7 @@
       }
     }
 
-    function handleSaveAbsensi(event) {
+    async function handleSaveAbsensi(event) {
       event.preventDefault();
       var btn = document.getElementById("btnSubmitAbsensi");
       if (btn.disabled) return;
@@ -1842,64 +2093,36 @@
         catatan: document.getElementById("formAbsensiCatatan").value
       };
 
-      if (appState.isGAS) {
-        google.script.run
-          .withSuccessHandler(function(res) {
-            btn.disabled = false;
-            btn.innerText = "Simpan Presensi";
-            if (res && res.success) {
-              closeModalAbsensi();
-              showToast(res.message, "success");
-              var idx = appState.absensi.findIndex(function(a) { return a.karyawanId === res.data.karyawanId && a.periode === res.data.periode; });
-              if (idx >= 0) {
-                appState.absensi[idx] = res.data;
-              } else {
-                appState.absensi.unshift(res.data);
-              }
-              renderAbsensiTable();
-              // Refresh background metrics
-              appState.loadedTabs.dashboard = false;
-              loadDashboardData(true);
-            } else {
-              showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
-            }
-          })
-          .withFailureHandler(function(err) {
-            btn.disabled = false;
-            btn.innerText = "Simpan Presensi";
-            showToast("Error simpan: " + err.toString(), "error");
-          })
-          .saveAbsensi(payload);
-      } else {
-        setTimeout(function() {
-          btn.disabled = false;
-          btn.innerText = "Simpan Presensi";
-          var targetId = payload.karyawanId + "_" + payload.periode;
-          var ratioVal = payload.hariKerja > 0 ? ((payload.hadir / payload.hariKerja) * 100) : 0;
-          var newRecord = {
-            id: targetId,
-            karyawanId: payload.karyawanId,
-            nama: kRef.nama || "Pegawai",
-            departemen: kRef.departemen || "-",
-            jabatan: kRef.jabatan || "-",
-            periode: payload.periode,
-            hariKerja: payload.hariKerja,
-            hadir: payload.hadir,
-            sakit: payload.sakit,
-            izin: payload.izin,
-            alpa: payload.alpa,
-            ratio: ratioVal,
-            statusRasio: ratioVal < 98 ? "Below Standard" : "Within Standard",
-            catatan: payload.catatan
-          };
-          var idx = appState.absensi.findIndex(function(a) { return a.karyawanId === payload.karyawanId && a.periode === payload.periode; });
-          if (idx >= 0) appState.absensi[idx] = newRecord;
-          else appState.absensi.unshift(newRecord);
+      try {
+        var res = await callApi("saveAbsensi", {
+          method: "POST",
+          payload: payload
+        });
 
+        if (res && res.success) {
           closeModalAbsensi();
+          showToast(res.message || "Presensi berhasil disimpan!", "success");
+          var savedData = res.data || payload;
+          var idx = appState.absensi.findIndex(function(a) { 
+            return a.karyawanId === savedData.karyawanId && a.periode === savedData.periode; 
+          });
+          if (idx >= 0) {
+            appState.absensi[idx] = savedData;
+          } else {
+            appState.absensi.unshift(savedData);
+          }
           renderAbsensiTable();
-          showToast("Data presensi tersimpan secara lokal!", "success");
-        }, 200);
+          // Invalidate and refresh dashboard metrics
+          appState.loadedTabs.dashboard = false;
+          loadDashboardData(true);
+        } else {
+          showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
+        }
+      } catch (err) {
+        showToast("Error simpan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Simpan Presensi";
       }
     }
 
@@ -1949,7 +2172,7 @@
       openModalRaport(null, karyawanId);
     }
 
-    function handleSaveRaport(event) {
+    async function handleSaveRaport(event) {
       event.preventDefault();
       var btn = document.getElementById("btnSubmitRaport");
       if (btn.disabled) return;
@@ -1974,45 +2197,26 @@
         konselor: document.getElementById("formRaportKonselor").value
       };
 
-      if (appState.isGAS) {
-        google.script.run
-          .withSuccessHandler(function(res) {
-            btn.disabled = false;
-            btn.innerText = "Simpan Raport";
-            if (res && res.success) {
-              closeModalRaport();
-              showToast(res.message, "success");
-              // Refresh raport list
-              loadTabData("raport");
-              // Background refresh dashboard count
-              appState.loadedTabs.dashboard = false;
-              loadDashboardData(true);
-            } else {
-              showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
-            }
-          })
-          .withFailureHandler(function(err) {
-            btn.disabled = false;
-            btn.innerText = "Simpan Raport";
-            showToast("Error: " + err.toString(), "error");
-          })
-          .saveRaport(payload);
-      } else {
-        setTimeout(function() {
-          btn.disabled = false;
-          btn.innerText = "Simpan Raport";
-          var record = Object.assign({}, payload, { 
-            id: "RAP-" + new Date().getTime(),
-            nama: kRef.nama || "Pegawai",
-            jabatan: kRef.jabatan || "-",
-            departemen: kRef.departemen || "-"
-          });
-          appState.raport.unshift(record);
+      try {
+        var res = await callApi("saveRaport", {
+          method: "POST",
+          payload: payload
+        });
 
+        if (res && res.success) {
           closeModalRaport();
-          renderRaportView();
-          showToast("Raport tindakan berhasil disimpan secara lokal!", "success");
-        }, 200);
+          showToast(res.message || "Raport disiplin berhasil disimpan!", "success");
+          loadTabData("raport");
+          appState.loadedTabs.dashboard = false;
+          loadDashboardData(true);
+        } else {
+          showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
+        }
+      } catch (err) {
+        showToast("Error simpan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Simpan Raport";
       }
     }
 
@@ -2053,7 +2257,7 @@
       document.getElementById("modalKaryawan").classList.add("hidden");
     }
 
-    function handleSaveKaryawan(event) {
+    async function handleSaveKaryawan(event) {
       event.preventDefault();
       var btn = document.getElementById("btnSubmitKaryawan");
       if (btn.disabled) return;
@@ -2072,49 +2276,32 @@
         masaKerja: document.getElementById("formKaryawanMasaKerja").value
       };
 
-      if (appState.isGAS) {
-        google.script.run
-          .withSuccessHandler(function(res) {
-            btn.disabled = false;
-            btn.innerText = "Simpan Pegawai";
-            if (res && res.success) {
-              closeModalKaryawan();
-              showToast(res.message, "success");
-              var idx = appState.karyawan.findIndex(function(k) { return k.id === res.data.id; });
-              if (idx >= 0) appState.karyawan[idx] = res.data;
-              else appState.karyawan.push(res.data);
-              appState.karyawanMap[res.data.id] = res.data;
-              populateDropdowns();
-              renderKaryawanTable();
-              // Background refresh dashboard count
-              appState.loadedTabs.dashboard = false;
-              loadDashboardData(true);
-            } else {
-              showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
-            }
-          })
-          .withFailureHandler(function(err) {
-            btn.disabled = false;
-            btn.innerText = "Simpan Pegawai";
-            showToast("Error: " + err.toString(), "error");
-          })
-          .saveKaryawan(payload);
-      } else {
-        setTimeout(function() {
-          btn.disabled = false;
-          btn.innerText = "Simpan Pegawai";
-          var targetId = payload.id || ("260" + Math.floor(10000000 + Math.random() * 90000000));
-          var record = Object.assign({}, payload, { id: targetId });
-          var idx = appState.karyawan.findIndex(function(k) { return k.id === targetId; });
-          if (idx >= 0) appState.karyawan[idx] = record;
-          else appState.karyawan.push(record);
-          appState.karyawanMap[targetId] = record;
+      try {
+        var res = await callApi("saveKaryawan", {
+          method: "POST",
+          payload: payload
+        });
 
+        if (res && res.success) {
           closeModalKaryawan();
+          showToast(res.message || "Data pegawai berhasil disimpan!", "success");
+          var savedEmp = res.data || payload;
+          var idx = appState.karyawan.findIndex(function(k) { return k.id === savedEmp.id; });
+          if (idx >= 0) appState.karyawan[idx] = savedEmp;
+          else appState.karyawan.push(savedEmp);
+          appState.karyawanMap[savedEmp.id] = savedEmp;
           populateDropdowns();
           renderKaryawanTable();
-          showToast("Data pegawai berhasil disimpan (lokal)!", "success");
-        }, 200);
+          appState.loadedTabs.dashboard = false;
+          loadDashboardData(true);
+        } else {
+          showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
+        }
+      } catch (err) {
+        showToast("Error simpan: " + err.message, "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = "Simpan Pegawai";
       }
     }
 
@@ -2124,32 +2311,26 @@
     }
 
     function confirmDeleteKaryawan(id) {
-      showConfirmModal("Hapus Pegawai", "Apakah Anda yakin ingin menghapus pegawai ID " + id + " dari master data?", function() {
-        if (appState.isGAS) {
-          google.script.run
-            .withSuccessHandler(function(res) {
-              if (res && res.success) {
-                appState.karyawan = appState.karyawan.filter(function(k) { return k.id !== id; });
-                delete appState.karyawanMap[id];
-                populateDropdowns();
-                renderKaryawanTable();
-                showToast("Pegawai berhasil dihapus.", "success");
-                appState.loadedTabs.dashboard = false;
-                loadDashboardData(true);
-              } else {
-                showToast("Gagal hapus: " + (res ? res.message : "Error"), "error");
-              }
-            })
-            .withFailureHandler(function(err) {
-              showToast("Error hapus: " + err.toString(), "error");
-            })
-            .deleteKaryawan(id);
-        } else {
-          appState.karyawan = appState.karyawan.filter(function(k) { return k.id !== id; });
-          delete appState.karyawanMap[id];
-          populateDropdowns();
-          renderKaryawanTable();
-          showToast("Pegawai dihapus (lokal).", "success");
+      showConfirmModal("Hapus Pegawai", "Apakah Anda yakin ingin menghapus pegawai ID " + id + " dari master data?", async function() {
+        try {
+          var res = await callApi("deleteKaryawan", {
+            method: "POST",
+            payload: { karyawanId: id }
+          });
+
+          if (res && res.success) {
+            appState.karyawan = appState.karyawan.filter(function(k) { return k.id !== id; });
+            delete appState.karyawanMap[id];
+            populateDropdowns();
+            renderKaryawanTable();
+            showToast("Pegawai berhasil dihapus dari Google Spreadsheet.", "success");
+            appState.loadedTabs.dashboard = false;
+            loadDashboardData(true);
+          } else {
+            showToast("Gagal hapus: " + (res ? res.message : "Error"), "error");
+          }
+        } catch (err) {
+          showToast("Error hapus: " + err.message, "error");
         }
       });
     }

@@ -60,13 +60,131 @@ var COL_RAPORT = {
 var CACHE_TTL_SECONDS = 300; // 5 Menit Caching
 
 /**
- * Entry Point Web App
+ * Helper Serializer Respon JSON REST API
+ */
+function createJsonResponse(data) {
+  return ContentService.createTextOutput(JSON.stringify(data))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+
+/**
+ * ================================================================================
+ * REST API CONTROLLER & ROUTER: doGet(e)
+ * ================================================================================
+ * Jika terdapat parameter ?action=... -> Kembalikan respon JSON REST API untuk Vercel / External Client
+ * Jika dibuka langsung tanpa parameter -> Render antarmuka HTML index.html (Backward Compatibility)
  */
 function doGet(e) {
-  return HtmlService.createHtmlOutputFromFile('index')
-    .setTitle('LAPORAN ABSENSI & PENGELOLAAN KARYAWAN')
-    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+  try {
+    var p = (e && e.parameter) ? e.parameter : {};
+    var action = (p.action || "").toLowerCase().trim();
+
+    if (action) {
+      var bypassCache = (p.bypassCache === "true" || p.refresh === "true");
+
+      if (action === "dashboard") {
+        var dashResult = getDashboardData(p.periode, bypassCache);
+        return createJsonResponse(dashResult);
+      } else if (action === "employees" || action === "karyawan") {
+        var karyResult = getKaryawanData(bypassCache);
+        return createJsonResponse(karyResult);
+      } else if (action === "attendance" || action === "absensi") {
+        var absResult = getAbsensiData(p.periode, bypassCache);
+        return createJsonResponse(absResult);
+      } else if (action === "reports" || action === "raport") {
+        var rapResult = getRaportData(bypassCache);
+        return createJsonResponse(rapResult);
+      } else if (action === "initial" || action === "all") {
+        var initResult = getInitialData(bypassCache);
+        return createJsonResponse(initResult);
+      } else if (action === "ping" || action === "status") {
+        return createJsonResponse({
+          success: true,
+          message: "HRIS REST API is online and connected to Google Sheets.",
+          serverTime: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss')
+        });
+      } else {
+        return createJsonResponse({
+          success: false,
+          message: "Action GET '" + action + "' tidak dikenali. Opsi yang valid: dashboard, employees, attendance, reports, initial, ping."
+        });
+      }
+    }
+
+    // Default: Buka antarmuka jika diakses langsung di Apps Script
+    return HtmlService.createHtmlOutputFromFile('index')
+      .setTitle('LAPORAN ABSENSI & PENGELOLAAN KARYAWAN')
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
+      .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
+  } catch (err) {
+    Logger.log("Error doGet: " + err.toString());
+    return createJsonResponse({
+      success: false,
+      message: "Terjadi kesalahan internal pada doGet: " + err.toString()
+    });
+  }
+}
+
+/**
+ * ================================================================================
+ * REST API CONTROLLER & ROUTER: doPost(e)
+ * ================================================================================
+ * Menangani seluruh operasi tulis / mutasi data dari Vercel Frontend
+ * Payload dikirim via HTTP POST (text/plain untuk menghindari CORS preflight OPTIONS)
+ */
+function doPost(e) {
+  try {
+    var rawContent = "";
+    if (e && e.postData && e.postData.contents) {
+      rawContent = e.postData.contents;
+    }
+
+    var body = {};
+    if (rawContent) {
+      try {
+        body = JSON.parse(rawContent);
+      } catch (pe) {
+        body = {};
+      }
+    }
+
+    var params = (e && e.parameter) ? e.parameter : {};
+    var action = body.action || params.action || "";
+    var payload = body.payload || body.data || body;
+
+    var result;
+
+    if (action === "saveKaryawan") {
+      result = saveKaryawan(payload);
+    } else if (action === "deleteKaryawan") {
+      var targetKId = payload.karyawanId || payload.id || params.id;
+      result = deleteKaryawan(targetKId);
+    } else if (action === "saveAbsensi") {
+      result = saveAbsensi(payload);
+    } else if (action === "deleteAbsensi") {
+      var delKId = payload.karyawanId || payload.id || params.karyawanId;
+      var delPeriode = payload.periode || params.periode;
+      result = deleteAbsensi(delKId, delPeriode);
+    } else if (action === "saveRaport") {
+      result = saveRaport(payload);
+    } else if (action === "deleteRaport") {
+      var delRow = payload.rowIndex || payload.id || payload.tindakanId || params.rowIndex;
+      result = deleteRaport(delRow);
+    } else {
+      result = {
+        success: false,
+        message: "Action POST '" + action + "' tidak dikenali. Opsi yang valid: saveKaryawan, deleteKaryawan, saveAbsensi, deleteAbsensi, saveRaport, deleteRaport."
+      };
+    }
+
+    return createJsonResponse(result);
+  } catch (err) {
+    Logger.log("Error doPost: " + err.toString());
+    return createJsonResponse({
+      success: false,
+      message: "Terjadi kesalahan internal pada doPost: " + err.toString()
+    });
+  }
 }
 
 /**
