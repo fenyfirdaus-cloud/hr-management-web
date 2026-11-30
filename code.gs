@@ -128,11 +128,11 @@ function getHeaderMapDataKaryawan(headerRow) {
     nama: 1,
     jabatan: 2,
     departemen: 3,
-    email: 4,
-    telepon: 5,
-    status: 6,
-    tanggalBergabung: 7,
-    masaKerja: 8
+    email: -1,
+    telepon: -1,
+    status: -1,
+    tanggalBergabung: -1,
+    masaKerja: -1
   };
 
   if (!headerRow || !headerRow.length) return map;
@@ -516,6 +516,76 @@ function getSpreadsheet() {
 }
 
 /**
+ * Helper Pencarian Sheet Case-Insensitive, Alias-Tolerant, dan Content-Based
+ * Menjamin pembacaan sheet berhasil meskipun nama sheet di Google Sheets memiliki spasi atau variasi penamaan.
+ */
+function getSheetByNameRobust(ss, targetName) {
+  if (!ss) return null;
+  // 1. Direct match
+  var sheet = ss.getSheetByName(targetName);
+  if (sheet) return sheet;
+
+  // 2. Exact match case-insensitive / spasi dihilangkan
+  var targetClean = targetName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  var sheets = ss.getSheets();
+  for (var i = 0; i < sheets.length; i++) {
+    var s = sheets[i];
+    var sClean = s.getName().toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (sClean === targetClean) {
+      return s;
+    }
+  }
+
+  // 3. Robust alias fallback untuk DataKaryawan
+  if (targetClean === "datakaryawan") {
+    for (var j = 0; j < sheets.length; j++) {
+      var s2 = sheets[j];
+      var s2Clean = s2.getName().toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (s2Clean === "karyawan" || s2Clean === "masterkaryawan" || s2Clean === "datapegawai" || s2Clean === "pegawai" || s2Clean === "datakaryawanptbl") {
+        return s2;
+      }
+    }
+    // Content-based discovery: cari sheet yang kolom pertamanya memiliki header "ID karyawan" / "KaryawanID"
+    for (var k = 0; k < sheets.length; k++) {
+      var s3 = sheets[k];
+      var s3Name = s3.getName().toLowerCase();
+      if (s3Name.indexOf("log") >= 0 || s3Name.indexOf("absensi") >= 0 || s3Name.indexOf("raport") >= 0) continue;
+      if (s3.getLastRow() >= 1 && s3.getLastColumn() >= 2) {
+        var firstRow = s3.getRange(1, 1, 1, Math.min(s3.getLastColumn(), 10)).getDisplayValues()[0];
+        var joined = firstRow.join(" ").toLowerCase();
+        if ((joined.indexOf("id") >= 0 && joined.indexOf("karyawan") >= 0) && joined.indexOf("nama") >= 0) {
+          return s3;
+        }
+      }
+    }
+  }
+
+  // 4. Robust alias fallback untuk LogAbsensi
+  if (targetClean === "logabsensi") {
+    for (var m = 0; m < sheets.length; m++) {
+      var s4 = sheets[m];
+      var s4Clean = s4.getName().toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (s4Clean === "absensi" || s4Clean === "presensi" || s4Clean === "logpresensi" || s4Clean === "rekapabsensi" || s4Clean === "mabsensi") {
+        return s4;
+      }
+    }
+  }
+
+  // 5. Robust alias fallback untuk RaportKaryawan
+  if (targetClean === "raportkaryawan") {
+    for (var n = 0; n < sheets.length; n++) {
+      var s5 = sheets[n];
+      var s5Clean = s5.getName().toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (s5Clean === "raport" || s5Clean === "disiplin" || s5Clean === "sanksi" || s5Clean === "raportpegawai") {
+        return s5;
+      }
+    }
+  }
+
+  return null;
+}
+
+/**
  * ================================================================================
  * CACHE HELPERS (Google Apps Script CacheService)
  * ================================================================================
@@ -571,31 +641,31 @@ function invalidateDataCache() {
  * Membaca sheet DataKaryawan secara batch dengan Dynamic Header-Based Mapping
  */
 function readDataKaryawanBatch(ss) {
-  var sheet = ss.getSheetByName("DataKaryawan");
+  var sheet = getSheetByNameRobust(ss, "DataKaryawan");
   if (!sheet) return [];
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
-  if (lastRow <= 1) return [];
+  if (lastRow <= 1 || lastCol < 1) return [];
 
-  var headerRow = sheet.getRange(1, 1, 1, Math.max(lastCol, 9)).getDisplayValues()[0];
+  var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
   var hMap = getHeaderMapDataKaryawan(headerRow);
 
   var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
   var list = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
-    var id = (row[hMap.id] || "").toString().trim();
+    var id = (hMap.id >= 0 && row[hMap.id] ? row[hMap.id] : "").toString().trim();
     if (id && id.toLowerCase() !== "karyawanid" && id.toLowerCase() !== "id karyawan" && id.toLowerCase() !== "no") {
       list.push({
         id: id,
-        nama: row[hMap.nama] || "",
-        jabatan: row[hMap.jabatan] || "",
-        departemen: row[hMap.departemen] || "",
-        email: row[hMap.email] || "",
-        telepon: row[hMap.telepon] || "",
-        status: row[hMap.status] || "Tetap",
-        tanggalBergabung: row[hMap.tanggalBergabung] || "",
-        masaKerja: row[hMap.masaKerja] || ""
+        nama: (hMap.nama >= 0 && row[hMap.nama]) ? row[hMap.nama] : "",
+        jabatan: (hMap.jabatan >= 0 && row[hMap.jabatan]) ? row[hMap.jabatan] : "",
+        departemen: (hMap.departemen >= 0 && row[hMap.departemen]) ? row[hMap.departemen] : "",
+        email: (hMap.email >= 0 && row[hMap.email]) ? row[hMap.email] : "",
+        telepon: (hMap.telepon >= 0 && row[hMap.telepon]) ? row[hMap.telepon] : "",
+        status: (hMap.status >= 0 && row[hMap.status]) ? row[hMap.status] : "Tetap",
+        tanggalBergabung: (hMap.tanggalBergabung >= 0 && row[hMap.tanggalBergabung]) ? row[hMap.tanggalBergabung] : "",
+        masaKerja: (hMap.masaKerja >= 0 && row[hMap.masaKerja]) ? row[hMap.masaKerja] : ""
       });
     }
   }
@@ -606,14 +676,14 @@ function readDataKaryawanBatch(ss) {
  * Membaca sheet LogAbsensi secara batch dengan Dynamic Header-Based Mapping & Normalisasi Periode
  */
 function readLogAbsensiBatch(ss) {
-  var sheet = ss.getSheetByName("LogAbsensi");
+  var sheet = getSheetByNameRobust(ss, "LogAbsensi");
   if (!sheet) return { list: [], periods: [], duplicates: [] };
   var lastRow = sheet.getLastRow();
   var lastCol = sheet.getLastColumn();
-  if (lastRow <= 1) return { list: [], periods: [], duplicates: [] };
+  if (lastRow <= 1 || lastCol < 1) return { list: [], periods: [], duplicates: [] };
 
   // 1. Dapatkan pemetaan kolom dinamis berdasarkan Header Row (Baris 1)
-  var headerRow = sheet.getRange(1, 1, 1, Math.max(lastCol, 15)).getDisplayValues()[0];
+  var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
   var hMap = getHeaderMapLogAbsensi(headerRow);
 
   // 2. Baca seluruh baris data (mulai baris 2)
@@ -712,12 +782,13 @@ function readLogAbsensiBatch(ss) {
  * Membaca sheet RaportKaryawan secara batch
  */
 function readRaportBatch(ss) {
-  var sheet = ss.getSheetByName("RaportKaryawan");
+  var sheet = getSheetByNameRobust(ss, "RaportKaryawan");
   if (!sheet) return [];
   var lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return [];
+  var lastCol = sheet.getLastColumn();
+  if (lastRow <= 1 || lastCol < 1) return [];
 
-  var values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
+  var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
   var list = [];
   for (var k = 0; k < values.length; k++) {
     var rR = values[k];
@@ -768,7 +839,7 @@ function getDashboardData(targetPeriode, bypassCache) {
     var ss = getSpreadsheet();
 
     // 1. Baca Master DataKaryawan (Total Pegawai Riil 400+ & Normalisasi Dept/Jabatan)
-    var sheetK = ss.getSheetByName("DataKaryawan");
+    var sheetK = getSheetByNameRobust(ss, "DataKaryawan");
     var totalKaryawan = 0;
     var karyawanLookup = [];
     var employeeMap = {}; // In-Memory Lookup O(1)
@@ -777,17 +848,17 @@ function getDashboardData(targetPeriode, bypassCache) {
     if (sheetK) {
       var lastRowK = sheetK.getLastRow();
       var lastColK = sheetK.getLastColumn();
-      if (lastRowK > 1) {
-        var headerRowK = sheetK.getRange(1, 1, 1, Math.max(lastColK, 5)).getDisplayValues()[0];
+      if (lastRowK > 1 && lastColK > 0) {
+        var headerRowK = sheetK.getRange(1, 1, 1, lastColK).getDisplayValues()[0];
         var hMapK = getHeaderMapDataKaryawan(headerRowK);
         var valsK = sheetK.getRange(2, 1, lastRowK - 1, lastColK).getDisplayValues();
         for (var k = 0; k < valsK.length; k++) {
-          var idK = (valsK[k][hMapK.id] || "").toString().trim();
+          var idK = (hMapK.id >= 0 && valsK[k][hMapK.id] ? valsK[k][hMapK.id] : "").toString().trim();
           if (idK && idK.toLowerCase() !== "karyawanid" && idK.toLowerCase() !== "id karyawan" && idK.toLowerCase() !== "no") {
             totalKaryawan++;
-            var namaK = valsK[k][hMapK.nama] || "";
-            var jabK = valsK[k][hMapK.jabatan] || "";
-            var deptK = valsK[k][hMapK.departemen] || "Umum";
+            var namaK = (hMapK.nama >= 0 && valsK[k][hMapK.nama]) ? valsK[k][hMapK.nama] : "";
+            var jabK = (hMapK.jabatan >= 0 && valsK[k][hMapK.jabatan]) ? valsK[k][hMapK.jabatan] : "";
+            var deptK = (hMapK.departemen >= 0 && valsK[k][hMapK.departemen]) ? valsK[k][hMapK.departemen] : "Umum";
 
             deptEmployeeCount[deptK] = (deptEmployeeCount[deptK] || 0) + 1;
             var empObj = {
@@ -910,7 +981,7 @@ function getDashboardData(targetPeriode, bypassCache) {
     var avgRatio = validRatioCount > 0 ? (totalRasio / validRatioCount).toFixed(1) : "0.0";
 
     // Hitung jumlah dokumen Raport
-    var sheetR = ss.getSheetByName("RaportKaryawan");
+    var sheetR = getSheetByNameRobust(ss, "RaportKaryawan");
     var totalRaport = (sheetR && sheetR.getLastRow() > 1) ? (sheetR.getLastRow() - 1) : 0;
 
     // Susun Ringkasan Departemen
@@ -1120,11 +1191,12 @@ function saveKaryawan(payload) {
   try {
     lock.waitLock(10000);
     var ss = getSpreadsheet();
-    var sheet = ss.getSheetByName("DataKaryawan");
+    var sheet = getSheetByNameRobust(ss, "DataKaryawan");
     if (!sheet) throw new Error("Sheet DataKaryawan tidak ditemukan.");
 
     var lastRow = sheet.getLastRow();
-    var lastCol = Math.max(sheet.getLastColumn(), 9);
+    var lastCol = sheet.getLastColumn();
+    if (lastCol < 1) throw new Error("Tabel DataKaryawan tidak memiliki kolom.");
     var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
     var hMap = getHeaderMapDataKaryawan(headerRow);
 
@@ -1134,7 +1206,7 @@ function saveKaryawan(payload) {
     }
 
     var rowIndexToUpdate = -1;
-    if (lastRow > 1) {
+    if (lastRow > 1 && hMap.id >= 0) {
       var ids = sheet.getRange(2, hMap.id + 1, lastRow - 1, 1).getDisplayValues();
       for (var i = 0; i < ids.length; i++) {
         if (ids[i][0] === targetId) {
@@ -1146,15 +1218,15 @@ function saveKaryawan(payload) {
 
     var rowValues = new Array(lastCol);
     for (var c = 0; c < lastCol; c++) rowValues[c] = "";
-    rowValues[hMap.id] = targetId;
-    rowValues[hMap.nama] = payload.nama || "";
-    rowValues[hMap.jabatan] = payload.jabatan || "";
-    rowValues[hMap.departemen] = payload.departemen || "";
-    rowValues[hMap.email] = payload.email || "";
-    rowValues[hMap.telepon] = payload.telepon || "";
-    rowValues[hMap.status] = payload.status || "Tetap";
-    rowValues[hMap.tanggalBergabung] = payload.tanggalBergabung || "";
-    rowValues[hMap.masaKerja] = payload.masaKerja || "";
+    if (hMap.id >= 0 && hMap.id < lastCol) rowValues[hMap.id] = targetId;
+    if (hMap.nama >= 0 && hMap.nama < lastCol) rowValues[hMap.nama] = payload.nama || "";
+    if (hMap.jabatan >= 0 && hMap.jabatan < lastCol) rowValues[hMap.jabatan] = payload.jabatan || "";
+    if (hMap.departemen >= 0 && hMap.departemen < lastCol) rowValues[hMap.departemen] = payload.departemen || "";
+    if (hMap.email >= 0 && hMap.email < lastCol) rowValues[hMap.email] = payload.email || "";
+    if (hMap.telepon >= 0 && hMap.telepon < lastCol) rowValues[hMap.telepon] = payload.telepon || "";
+    if (hMap.status >= 0 && hMap.status < lastCol) rowValues[hMap.status] = payload.status || "Tetap";
+    if (hMap.tanggalBergabung >= 0 && hMap.tanggalBergabung < lastCol) rowValues[hMap.tanggalBergabung] = payload.tanggalBergabung || "";
+    if (hMap.masaKerja >= 0 && hMap.masaKerja < lastCol) rowValues[hMap.masaKerja] = payload.masaKerja || "";
 
     if (rowIndexToUpdate > 0) {
       sheet.getRange(rowIndexToUpdate, 1, 1, rowValues.length).setValues([rowValues]);
@@ -1199,13 +1271,14 @@ function deleteKaryawan(karyawanId) {
   try {
     lock.waitLock(10000);
     var ss = getSpreadsheet();
-    var sheet = ss.getSheetByName("DataKaryawan");
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return { success: false, message: "Data tidak ditemukan." };
+    var sheet = getSheetByNameRobust(ss, "DataKaryawan");
+    var lastRow = sheet ? sheet.getLastRow() : 0;
+    if (!sheet || lastRow <= 1) return { success: false, message: "Data tidak ditemukan." };
 
-    var lastCol = Math.max(sheet.getLastColumn(), 9);
+    var lastCol = sheet.getLastColumn();
     var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
     var hMap = getHeaderMapDataKaryawan(headerRow);
+    if (hMap.id < 0) return { success: false, message: "Kolom ID Karyawan tidak ditemukan." };
 
     var ids = sheet.getRange(2, hMap.id + 1, lastRow - 1, 1).getDisplayValues();
     for (var i = 0; i < ids.length; i++) {
@@ -1233,10 +1306,11 @@ function saveAbsensi(payload) {
   try {
     lock.waitLock(10000);
     var ss = getSpreadsheet();
-    var sheet = ss.getSheetByName("LogAbsensi");
+    var sheet = getSheetByNameRobust(ss, "LogAbsensi");
     if (!sheet) throw new Error("Sheet LogAbsensi tidak ditemukan.");
 
-    var lastCol = Math.max(sheet.getLastColumn(), 15);
+    var lastCol = sheet.getLastColumn();
+    if (lastCol < 1) throw new Error("Tabel LogAbsensi tidak memiliki kolom.");
     var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
     var hMap = getHeaderMapLogAbsensi(headerRow);
 
@@ -1287,45 +1361,45 @@ function saveAbsensi(payload) {
 
     // Efisiensi: Hanya query DataKaryawan jika nama belum terisi dari client
     if (!namaK) {
-      var sheetK = ss.getSheetByName("DataKaryawan");
-      if (sheetK && sheetK.getLastRow() > 1) {
-        var hMapK = getHeaderMapDataKaryawan(sheetK.getRange(1, 1, 1, Math.max(sheetK.getLastColumn(), 5)).getDisplayValues()[0]);
+      var sheetK = getSheetByNameRobust(ss, "DataKaryawan");
+      if (sheetK && sheetK.getLastRow() > 1 && sheetK.getLastColumn() > 0) {
+        var hMapK = getHeaderMapDataKaryawan(sheetK.getRange(1, 1, 1, sheetK.getLastColumn()).getDisplayValues()[0]);
         var valsK = sheetK.getRange(2, 1, sheetK.getLastRow() - 1, sheetK.getLastColumn()).getDisplayValues();
         for (var k = 0; k < valsK.length; k++) {
-          if ((valsK[k][hMapK.id] || "").toString().trim() === targetKId) {
-            namaK = valsK[k][hMapK.nama];
-            jabK = valsK[k][hMapK.jabatan];
-            deptK = valsK[k][hMapK.departemen];
+          if ((hMapK.id >= 0 && valsK[k][hMapK.id] || "").toString().trim() === targetKId) {
+            namaK = hMapK.nama >= 0 ? valsK[k][hMapK.nama] : "";
+            jabK = hMapK.jabatan >= 0 ? valsK[k][hMapK.jabatan] : "";
+            deptK = hMapK.departemen >= 0 ? valsK[k][hMapK.departemen] : "";
             break;
           }
         }
       }
     }
 
-    var numCols = Math.max(lastCol, 15);
+    var numCols = lastCol;
     var rowValues = new Array(numCols);
     for (var c = 0; c < numCols; c++) {
       rowValues[c] = "";
     }
 
-    if (hMap.no !== undefined && hMap.no >= 0) {
+    if (hMap.no !== undefined && hMap.no >= 0 && hMap.no < numCols) {
       rowValues[hMap.no] = rowIndexToUpdate > 0 ? (rowIndexToUpdate - 1) : lastRow;
     }
-    rowValues[hMap.karyawanId] = targetKId;
-    rowValues[hMap.nama] = namaK;
-    rowValues[hMap.jabatan] = jabK;
-    rowValues[hMap.departemen] = deptK;
-    rowValues[hMap.periode] = targetPeriode;
-    rowValues[hMap.hariKerja] = hariKerja;
-    rowValues[hMap.hadir] = hadir;
-    if (hMap.off !== undefined && hMap.off >= 0) rowValues[hMap.off] = off;
-    if (hMap.cuti !== undefined && hMap.cuti >= 0) rowValues[hMap.cuti] = cuti;
-    rowValues[hMap.sakit] = sakit;
-    rowValues[hMap.izin] = izin;
-    rowValues[hMap.alpa] = alpa;
-    rowValues[hMap.ratio] = ratioString;
-    rowValues[hMap.statusRasio] = statusRasio;
-    if (hMap.catatan !== undefined && hMap.catatan >= 0) rowValues[hMap.catatan] = payload.catatan || "";
+    if (hMap.karyawanId >= 0 && hMap.karyawanId < numCols) rowValues[hMap.karyawanId] = targetKId;
+    if (hMap.nama >= 0 && hMap.nama < numCols) rowValues[hMap.nama] = namaK;
+    if (hMap.jabatan >= 0 && hMap.jabatan < numCols) rowValues[hMap.jabatan] = jabK;
+    if (hMap.departemen >= 0 && hMap.departemen < numCols) rowValues[hMap.departemen] = deptK;
+    if (hMap.periode >= 0 && hMap.periode < numCols) rowValues[hMap.periode] = targetPeriode;
+    if (hMap.hariKerja >= 0 && hMap.hariKerja < numCols) rowValues[hMap.hariKerja] = hariKerja;
+    if (hMap.hadir >= 0 && hMap.hadir < numCols) rowValues[hMap.hadir] = hadir;
+    if (hMap.off !== undefined && hMap.off >= 0 && hMap.off < numCols) rowValues[hMap.off] = off;
+    if (hMap.cuti !== undefined && hMap.cuti >= 0 && hMap.cuti < numCols) rowValues[hMap.cuti] = cuti;
+    if (hMap.sakit >= 0 && hMap.sakit < numCols) rowValues[hMap.sakit] = sakit;
+    if (hMap.izin >= 0 && hMap.izin < numCols) rowValues[hMap.izin] = izin;
+    if (hMap.alpa >= 0 && hMap.alpa < numCols) rowValues[hMap.alpa] = alpa;
+    if (hMap.ratio >= 0 && hMap.ratio < numCols) rowValues[hMap.ratio] = ratioString;
+    if (hMap.statusRasio >= 0 && hMap.statusRasio < numCols) rowValues[hMap.statusRasio] = statusRasio;
+    if (hMap.catatan !== undefined && hMap.catatan >= 0 && hMap.catatan < numCols) rowValues[hMap.catatan] = payload.catatan || "";
 
     if (rowIndexToUpdate > 0) {
       sheet.getRange(rowIndexToUpdate, 1, 1, rowValues.length).setValues([rowValues]);
@@ -1375,11 +1449,11 @@ function deleteAbsensi(karyawanId, periode) {
   try {
     lock.waitLock(10000);
     var ss = getSpreadsheet();
-    var sheet = ss.getSheetByName("LogAbsensi");
-    var lastRow = sheet.getLastRow();
-    if (lastRow <= 1) return { success: false, message: "Data tidak ditemukan." };
+    var sheet = getSheetByNameRobust(ss, "LogAbsensi");
+    var lastRow = sheet ? sheet.getLastRow() : 0;
+    if (!sheet || lastRow <= 1) return { success: false, message: "Data tidak ditemukan." };
 
-    var lastCol = Math.max(sheet.getLastColumn(), 15);
+    var lastCol = sheet.getLastColumn();
     var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
     var hMap = getHeaderMapLogAbsensi(headerRow);
 
@@ -1416,7 +1490,7 @@ function saveRaport(payload) {
   try {
     lock.waitLock(10000);
     var ss = getSpreadsheet();
-    var sheet = ss.getSheetByName("RaportKaryawan");
+    var sheet = getSheetByNameRobust(ss, "RaportKaryawan");
     if (!sheet) throw new Error("Sheet RaportKaryawan tidak ditemukan.");
 
     var targetKId = payload.karyawanId;
@@ -1426,14 +1500,15 @@ function saveRaport(payload) {
 
     // Efisiensi: Hanya query DataKaryawan jika nama belum ada
     if (!namaK) {
-      var sheetK = ss.getSheetByName("DataKaryawan");
-      if (sheetK && sheetK.getLastRow() > 1) {
-        var valsK = sheetK.getRange(2, 1, sheetK.getLastRow() - 1, 4).getDisplayValues();
+      var sheetK = getSheetByNameRobust(ss, "DataKaryawan");
+      if (sheetK && sheetK.getLastRow() > 1 && sheetK.getLastColumn() > 0) {
+        var hMapK = getHeaderMapDataKaryawan(sheetK.getRange(1, 1, 1, sheetK.getLastColumn()).getDisplayValues()[0]);
+        var valsK = sheetK.getRange(2, 1, sheetK.getLastRow() - 1, sheetK.getLastColumn()).getDisplayValues();
         for (var k = 0; k < valsK.length; k++) {
-          if (valsK[k][COL_KARYAWAN.ID] === targetKId) {
-            namaK = valsK[k][COL_KARYAWAN.NAMA];
-            jabK = valsK[k][COL_KARYAWAN.JABATAN];
-            deptK = valsK[k][COL_KARYAWAN.DEPARTEMEN];
+          if ((hMapK.id >= 0 && valsK[k][hMapK.id] || "").toString().trim() === targetKId) {
+            namaK = hMapK.nama >= 0 ? valsK[k][hMapK.nama] : "";
+            jabK = hMapK.jabatan >= 0 ? valsK[k][hMapK.jabatan] : "";
+            deptK = hMapK.departemen >= 0 ? valsK[k][hMapK.departemen] : "";
             break;
           }
         }
@@ -1500,9 +1575,9 @@ function deleteRaport(rowIndex) {
   try {
     lock.waitLock(10000);
     var ss = getSpreadsheet();
-    var sheet = ss.getSheetByName("RaportKaryawan");
+    var sheet = getSheetByNameRobust(ss, "RaportKaryawan");
     var row = parseInt(rowIndex, 10);
-    if (row > 1 && row <= sheet.getLastRow()) {
+    if (sheet && row > 1 && row <= sheet.getLastRow()) {
       sheet.deleteRow(row);
       SpreadsheetApp.flush();
       invalidateDataCache();
