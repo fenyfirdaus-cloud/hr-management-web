@@ -176,3 +176,19 @@ STATUS SAAT INI: IMPLEMENTASI SELESAI & DIVERIFIKASI (SIAP DEPLOYMENT)
   2. Saat di Google Apps Script / Google Sites: Langsung dialihkan ke `callGasDirect()` via native `google.script.run`. Zero 404, zero latency.
   3. Saat di Vercel: Tetap menggunakan `/api/proxy` Serverless Function + PIN Access Auth.
   4. Pengujian simulasi dual environment telah diverifikasi 100% lulus pada 4 skenario.
+
+---
+
+## 9. Pembaruan v4.3 Urgent Bug Fix: Auto-Purge Stale localStorage & Robust PIN Auth
+
+### A. Masalah & Temuan DevTools:
+- `exec?action=dashboard` → 302, `echo?user_content_key` → 200, penolakan token autentikasi backend.
+- Tidak ada traffic menuju `/api/proxy`.
+- Endpoint aktif menampilkan URL Apps Script langsung.
+- **Akar Masalah:** Residu `localStorage.getItem("HRIS_API_URL")` dari pengujian lawas membajak endpoint `/api/proxy` default pada `getActiveApiUrl()`.
+
+### B. Solusi yang Diterapkan:
+1. **Auto-Purge & Routing Enforcement:** `getActiveApiUrl()` dan `DOMContentLoaded` otomatis menghapus URL `script.google.com` dari `localStorage` dan mengunci rute ke `/api/proxy`.
+2. **Proactive PIN Modal:** Pengguna yang belum memiliki session token di Vercel langsung disapa modal PIN tanpa memicu error merah palsu pada initial load.
+3. **Proxy Defense:** Penambahan trim string pada secret, buffer length safety check pada HMAC `timingSafeEqual`, dan format standar JSON error untuk non-JSON Apps Script responses.
+4. **Protected Features:** Seluruh 12 fitur terproteksi, dual-mode GAS direct call, dan database Google Spreadsheet tetap 100% utuh dan aman.

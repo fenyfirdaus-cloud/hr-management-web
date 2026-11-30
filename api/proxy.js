@@ -15,8 +15,8 @@
 const crypto = require('crypto');
 
 // Default secret salt jika HRIS_BACKEND_SECRET belum diset
-const BACKEND_SECRET = process.env.HRIS_BACKEND_SECRET || 'ptbl-hris-backend-secret-2026';
-const ACCESS_PIN = process.env.HRIS_ACCESS_PIN || '2026'; // Default PIN jika belum di-set di Vercel
+const BACKEND_SECRET = (process.env.HRIS_BACKEND_SECRET || 'ptbl-hris-backend-secret-2026').trim();
+const ACCESS_PIN = (process.env.HRIS_ACCESS_PIN || '2026').trim(); // Default PIN jika belum di-set di Vercel
 
 /**
  * Membuat Token Sesi HMAC Bertanda Tangan Waktu (Validitas 30 Hari)
@@ -47,7 +47,10 @@ function verifySessionToken(token) {
   
   // Timing-safe comparison untuk mencegah timing attacks
   try {
-    return crypto.timingSafeEqual(Buffer.from(providedSig), Buffer.from(expectedSig));
+    const bufProvided = Buffer.from(providedSig);
+    const bufExpected = Buffer.from(expectedSig);
+    if (bufProvided.length !== bufExpected.length) return false;
+    return crypto.timingSafeEqual(bufProvided, bufExpected);
   } catch (e) {
     return false;
   }
@@ -170,7 +173,11 @@ module.exports = async (req, res) => {
         const jsonData = JSON.parse(responseText);
         return res.status(200).json(jsonData);
       } catch (e) {
-        return res.status(gasResponse.status || 500).send(responseText);
+        return res.status(gasResponse.status >= 400 ? gasResponse.status : 502).json({
+          success: false,
+          message: 'Apps Script mengembalikan respon non-JSON. Pastikan Web App disetel ke "Who has access: Anyone".',
+          rawSnippet: responseText.slice(0, 300)
+        });
       }
     } else if (req.method === 'POST') {
       // Parse body klien
@@ -202,7 +209,11 @@ module.exports = async (req, res) => {
         const jsonData = JSON.parse(responseText);
         return res.status(200).json(jsonData);
       } catch (e) {
-        return res.status(gasResponse.status || 500).send(responseText);
+        return res.status(gasResponse.status >= 400 ? gasResponse.status : 502).json({
+          success: false,
+          message: 'Apps Script mengembalikan respon non-JSON pada POST. Pastikan Web App disetel ke "Who has access: Anyone".',
+          rawSnippet: responseText.slice(0, 300)
+        });
       }
     } else {
       return res.status(405).json({

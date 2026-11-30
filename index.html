@@ -987,22 +987,41 @@
 
     function getActiveApiUrl() {
       if (isGasEnvironment() || appState.isGAS) return "";
-      var stored = localStorage.getItem("HRIS_API_URL");
+      var stored = null;
+      try {
+        stored = localStorage.getItem("HRIS_API_URL");
+      } catch (e) {}
+
+      if (stored) {
+        var trimmed = stored.trim();
+        // Otomatis bersihkan jika tersimpan direct Google Apps Script URL lama yang usang
+        if (trimmed.indexOf("script.google.com") !== -1 || trimmed.indexOf("googleusercontent.com") !== -1) {
+          try { localStorage.removeItem("HRIS_API_URL"); } catch (e) {}
+          stored = null;
+        }
+      }
+
       if (stored && stored.trim()) return stored.trim();
       return (API_BASE_URL || "/api/proxy").trim();
     }
 
     function setActiveApiUrl(url) {
       if (url && url.trim()) {
-        localStorage.setItem("HRIS_API_URL", url.trim());
+        var trimmed = url.trim();
+        if (trimmed.indexOf("script.google.com") !== -1 || trimmed.indexOf("googleusercontent.com") !== -1) {
+          showToast("Direct Apps Script URL tidak diizinkan di browser karena backend secret. Menggunakan /api/proxy default.", "error");
+          try { localStorage.removeItem("HRIS_API_URL"); } catch (e) {}
+        } else {
+          try { localStorage.setItem("HRIS_API_URL", trimmed); } catch (e) {}
+        }
       } else {
-        localStorage.removeItem("HRIS_API_URL");
+        try { localStorage.removeItem("HRIS_API_URL"); } catch (e) {}
       }
       updateApiStatusIndicator();
     }
 
     function resetToDefaultProxy() {
-      localStorage.removeItem("HRIS_API_URL");
+      try { localStorage.removeItem("HRIS_API_URL"); } catch (e) {}
       var input = document.getElementById("inputApiUrl");
       if (input) input.value = "";
       updateApiStatusIndicator();
@@ -1062,23 +1081,26 @@
       if (errDiv) errDiv.classList.add("hidden");
 
       try {
-        var apiUrl = getActiveApiUrl();
+        // Pada domain Vercel, auth selalu diarahkan ke Vercel Serverless Proxy endpoint (/api/proxy)
+        var apiUrl = getActiveApiUrl() || "/api/proxy";
         var authUrl = apiUrl + (apiUrl.indexOf("?") === -1 ? "?" : "&") + "action=auth";
         var res = await fetch(authUrl, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ pin: pinVal })
+          body: JSON.stringify({ action: "auth", pin: pinVal })
         });
 
         var data = await res.json();
         if (data && data.success && data.token) {
           appState.authToken = data.token;
-          sessionStorage.setItem("HRIS_AUTH_TOKEN", data.token);
-          if (remember && remember.checked) {
-            localStorage.setItem("HRIS_AUTH_TOKEN", data.token);
-          } else {
-            localStorage.removeItem("HRIS_AUTH_TOKEN");
-          }
+          try {
+            sessionStorage.setItem("HRIS_AUTH_TOKEN", data.token);
+            if (remember && remember.checked) {
+              localStorage.setItem("HRIS_AUTH_TOKEN", data.token);
+            } else {
+              localStorage.removeItem("HRIS_AUTH_TOKEN");
+            }
+          } catch (se) {}
           closeModalAuthPin();
           showToast(data.message || "Autentikasi berhasil! Memuat portal HRIS...", "success");
           updateApiStatusIndicator("online");
@@ -1179,7 +1201,14 @@
 
     function openModalApiConfig() {
       var input = document.getElementById("inputApiUrl");
-      var stored = localStorage.getItem("HRIS_API_URL") || "";
+      var stored = "";
+      try {
+        stored = localStorage.getItem("HRIS_API_URL") || "";
+        if (stored && (stored.indexOf("script.google.com") !== -1 || stored.indexOf("googleusercontent.com") !== -1)) {
+          localStorage.removeItem("HRIS_API_URL");
+          stored = "";
+        }
+      } catch (e) {}
       if (input) input.value = stored;
       var resDiv = document.getElementById("apiTestResult");
       if (resDiv) {
@@ -1210,6 +1239,14 @@
       }
 
       var customUrl = input ? input.value.trim() : "";
+      if (customUrl && (customUrl.indexOf("script.google.com") !== -1 || customUrl.indexOf("googleusercontent.com") !== -1)) {
+        if (resDiv) {
+          resDiv.className = "text-xs p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-800 block";
+          resDiv.innerHTML = "<strong>⚠️ Perhatian:</strong><br>URL Apps Script langsung tidak dapat diakses langsung oleh browser karena proteksi backend secret. Gunakan endpoint default /api/proxy (kosongkan kolom override).";
+        }
+        return;
+      }
+
       var targetTestUrl = customUrl || getActiveApiUrl();
 
       if (btnTest) {
@@ -1240,7 +1277,7 @@
       } catch (err) {
         if (resDiv) {
           resDiv.className = "text-xs p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-800 block";
-          resDiv.innerHTML = "<strong>❌ Gagal Terhubung:</strong> " + err.message + "<br><span class='text-[10px] text-rose-600'>Pastikan Vercel Serverless Function aktif atau deployment Apps Script disetel ke 'Who has access: Anyone'.</span>";
+          resDiv.innerHTML = "<strong>❌ Gagal Terhubung:</strong> " + err.message + "<br><span class='text-[10px] text-rose-600'>Pastikan Vercel Serverless Function aktif dan APPS_SCRIPT_URL terpasang di Vercel Environment Variables.</span>";
         }
       } finally {
         if (btnTest) {
@@ -1253,6 +1290,12 @@
     function saveApiUrlFromModal() {
       var input = document.getElementById("inputApiUrl");
       var url = input ? input.value.trim() : "";
+      if (url && (url.indexOf("script.google.com") !== -1 || url.indexOf("googleusercontent.com") !== -1)) {
+        showToast("URL Apps Script langsung tidak diizinkan di browser untuk keamanan. Di-reset ke /api/proxy.", "error");
+        if (input) input.value = "";
+        resetToDefaultProxy();
+        return;
+      }
       setActiveApiUrl(url);
       closeModalApiConfig();
       showToast("Pengaturan tersimpan. Memuat data real...", "success");
@@ -1320,11 +1363,18 @@
           });
 
           if (res.status === 401) {
+            appState.authToken = "";
+            try {
+              sessionStorage.removeItem("HRIS_AUTH_TOKEN");
+              localStorage.removeItem("HRIS_AUTH_TOKEN");
+            } catch(e) {}
             updateApiStatusIndicator("auth_required");
             var errData = {};
             try { errData = await res.json(); } catch(e) {}
             openModalAuthPin(errData.message || "Silakan masukkan PIN Akses HRD untuk membuka portal.");
-            throw new Error(errData.message || "Autentikasi PIN diperlukan.");
+            var authErr = new Error(errData.message || "Autentikasi PIN diperlukan.");
+            authErr.isAuthError = true;
+            throw authErr;
           }
 
           if (!res.ok) {
@@ -1332,23 +1382,39 @@
             var parsedErr = {};
             try { parsedErr = JSON.parse(errBody); } catch(pe) {}
             if (parsedErr.authRequired) {
+              appState.authToken = "";
+              try {
+                sessionStorage.removeItem("HRIS_AUTH_TOKEN");
+                localStorage.removeItem("HRIS_AUTH_TOKEN");
+              } catch(e) {}
+              updateApiStatusIndicator("auth_required");
               openModalAuthPin(parsedErr.message);
-              throw new Error(parsedErr.message);
+              var peAuth = new Error(parsedErr.message || "Autentikasi PIN diperlukan.");
+              peAuth.isAuthError = true;
+              throw peAuth;
             }
             throw new Error("HTTP " + res.status + " " + (parsedErr.message || res.statusText));
           }
 
           var json = await res.json();
           if (json && json.authRequired) {
+            appState.authToken = "";
+            try {
+              sessionStorage.removeItem("HRIS_AUTH_TOKEN");
+              localStorage.removeItem("HRIS_AUTH_TOKEN");
+            } catch(e) {}
+            updateApiStatusIndicator("auth_required");
             openModalAuthPin(json.message);
-            throw new Error(json.message);
+            var jsonAuth = new Error(json.message || "Autentikasi PIN diperlukan.");
+            jsonAuth.isAuthError = true;
+            throw jsonAuth;
           }
 
           updateApiStatusIndicator("online");
           hideApiErrorBanner();
           return json;
         } catch (err) {
-          if (err.message && err.message.indexOf("Autentikasi PIN") !== -1) {
+          if (err.isAuthError || (err.message && (err.message.indexOf("PIN") !== -1 || err.message.indexOf("Autentikasi") !== -1 || err.message.indexOf("Sesi") !== -1))) {
             throw err;
           }
           updateApiStatusIndicator("error");
@@ -1377,11 +1443,18 @@
           });
 
           if (postRes.status === 401) {
+            appState.authToken = "";
+            try {
+              sessionStorage.removeItem("HRIS_AUTH_TOKEN");
+              localStorage.removeItem("HRIS_AUTH_TOKEN");
+            } catch(e) {}
             updateApiStatusIndicator("auth_required");
             var errPost = {};
             try { errPost = await postRes.json(); } catch(e) {}
             openModalAuthPin(errPost.message || "Sesi kedaluwarsa. Silakan masukkan PIN Akses HRD.");
-            throw new Error(errPost.message || "Autentikasi PIN diperlukan.");
+            var pAuthErr = new Error(errPost.message || "Autentikasi PIN diperlukan.");
+            pAuthErr.isAuthError = true;
+            throw pAuthErr;
           }
 
           if (!postRes.ok) {
@@ -1390,15 +1463,23 @@
 
           var postJson = await postRes.json();
           if (postJson && postJson.authRequired) {
+            appState.authToken = "";
+            try {
+              sessionStorage.removeItem("HRIS_AUTH_TOKEN");
+              localStorage.removeItem("HRIS_AUTH_TOKEN");
+            } catch(e) {}
+            updateApiStatusIndicator("auth_required");
             openModalAuthPin(postJson.message);
-            throw new Error(postJson.message);
+            var pjAuth = new Error(postJson.message || "Autentikasi PIN diperlukan.");
+            pjAuth.isAuthError = true;
+            throw pjAuth;
           }
 
           updateApiStatusIndicator("online");
           hideApiErrorBanner();
           return postJson;
         } catch (err) {
-          if (err.message && err.message.indexOf("Autentikasi PIN") !== -1) {
+          if (err.isAuthError || (err.message && (err.message.indexOf("PIN") !== -1 || err.message.indexOf("Autentikasi") !== -1 || err.message.indexOf("Sesi") !== -1))) {
             throw err;
           }
           updateApiStatusIndicator("error");
@@ -1468,17 +1549,40 @@
 
       var tbody = document.getElementById("tbodyKritisList");
       if (tbody) {
-        var hint = (isGasEnvironment() || appState.isGAS)
-          ? "Pastikan izin eksekusi Google Apps Script telah disetujui (Authorize access) dan Spreadsheet terhubung."
-          : "Silakan periksa konfigurasi Vercel Environment Variables APPS_SCRIPT_URL atau klik tombol API Backend.";
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-xs text-rose-500 font-medium"><div class="max-w-md mx-auto space-y-2"><p>⚠️ ' + (msg || "Data belum dapat dimuat dari Google Spreadsheet.") + '</p><p class="text-[11px] text-slate-500">' + hint + '</p></div></td></tr>';
+        var isAuthPrompt = !appState.authToken && !isGasEnvironment() && !appState.isGAS;
+        if (isAuthPrompt) {
+          tbody.innerHTML = '<tr><td colspan="7" class="py-12 text-center text-xs text-slate-500 font-medium"><div class="max-w-md mx-auto space-y-3"><div class="text-2xl">🔐</div><p class="font-semibold text-slate-700">Autentikasi Diperlukan</p><p class="text-[11px] text-slate-500">Silakan masukkan PIN Akses HRD untuk membuka data kehadiran dan raport.</p><button onclick="openModalAuthPin()" class="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-semibold px-4 py-2 rounded-xl shadow-sm transition">Buka Dialog PIN</button></div></td></tr>';
+        } else {
+          var hint = (isGasEnvironment() || appState.isGAS)
+            ? "Pastikan izin eksekusi Google Apps Script telah disetujui (Authorize access) dan Spreadsheet terhubung."
+            : "Silakan periksa konfigurasi Vercel Environment Variables APPS_SCRIPT_URL atau klik tombol API Backend.";
+          tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-xs text-rose-500 font-medium"><div class="max-w-md mx-auto space-y-2"><p>⚠️ ' + (msg || "Data belum dapat dimuat dari Google Spreadsheet.") + '</p><p class="text-[11px] text-slate-500">' + hint + '</p></div></td></tr>';
+        }
       }
     }
 
     // Inisialisasi Saat Dokumen Dimuat (Lazy Loading Pertama: Hanya Dashboard)
     document.addEventListener("DOMContentLoaded", function() {
+      // 1. Bersihkan localStorage lama jika menyimpan direct Apps Script URL
+      try {
+        var oldUrl = localStorage.getItem("HRIS_API_URL");
+        if (oldUrl && (oldUrl.indexOf("script.google.com") !== -1 || oldUrl.indexOf("googleusercontent.com") !== -1)) {
+          localStorage.removeItem("HRIS_API_URL");
+        }
+      } catch (e) {}
+
+      // 2. Deteksi environment
       appState.isGAS = isGasEnvironment();
       updateApiStatusIndicator();
+
+      // 3. Jika di Vercel dan belum memiliki auth token, tampilkan modal PIN langsung
+      if (!appState.isGAS && !appState.authToken) {
+        updateApiStatusIndicator("auth_required");
+        openModalAuthPin();
+        renderEmptyDashboardState("Silakan masukkan PIN Otorisasi HRD untuk membuka portal.");
+        return;
+      }
+
       loadDashboardData(false);
     });
 
@@ -1534,8 +1638,12 @@
         }
       } catch (err) {
         console.error("Dashboard error:", err);
-        showToast("Koneksi gagal: " + err.message, "error");
-        renderEmptyDashboardState(err.message);
+        if (err.isAuthError || (err.message && (err.message.indexOf("PIN") !== -1 || err.message.indexOf("Autentikasi") !== -1 || err.message.indexOf("Sesi") !== -1))) {
+          renderEmptyDashboardState("Memerlukan PIN Akses HRD untuk memuat data.");
+        } else {
+          showToast("Koneksi gagal: " + err.message, "error");
+          renderEmptyDashboardState(err.message);
+        }
       } finally {
         appState.isLoading = false;
         if (icon) icon.classList.remove("animate-spin");
