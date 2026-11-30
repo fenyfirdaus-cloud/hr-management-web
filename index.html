@@ -952,8 +952,30 @@
       },
       isLoading: false,
       authToken: sessionStorage.getItem("HRIS_AUTH_TOKEN") || localStorage.getItem("HRIS_AUTH_TOKEN") || "",
-      isGAS: (typeof google !== 'undefined' && google.script && google.script.run)
+      isGAS: false
     };
+
+    /**
+     * Deteksi Otomatis Lingkungan Dual Mode:
+     * 1. Google Apps Script Mode: Berjalan langsung di URL Apps Script (/exec) atau iframe Google Sites.
+     * 2. Vercel Mode: Berjalan di domain Vercel (https://hris-atr-ptbl.vercel.app/) atau external host.
+     */
+    function isGasEnvironment() {
+      if (typeof google !== 'undefined' && google.script && typeof google.script.run !== 'undefined') {
+        return true;
+      }
+      try {
+        if (typeof window !== 'undefined' && window.location && window.location.hostname) {
+          var h = window.location.hostname.toLowerCase();
+          if (h.indexOf("script.google.com") !== -1 || h.indexOf("googleusercontent.com") !== -1 || h.indexOf("google.com") !== -1) {
+            return true;
+          }
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    appState.isGAS = isGasEnvironment();
 
     /**
      * ================================================================================
@@ -964,6 +986,7 @@
     var API_BASE_URL = "/api/proxy"; // Relative endpoint Vercel Serverless Proxy otomatis (Zero-Config)
 
     function getActiveApiUrl() {
+      if (isGasEnvironment() || appState.isGAS) return "";
       var stored = localStorage.getItem("HRIS_API_URL");
       if (stored && stored.trim()) return stored.trim();
       return (API_BASE_URL || "/api/proxy").trim();
@@ -1094,14 +1117,29 @@
       var activeEp = document.getElementById("activeEndpointText");
       var authText = document.getElementById("authSessionStatusText");
 
+      var isGas = isGasEnvironment() || appState.isGAS;
       var currentUrl = getActiveApiUrl();
-      if (activeEp) activeEp.innerText = currentUrl || "/api/proxy";
+
+      if (activeEp) {
+        activeEp.innerText = isGas ? "Google Apps Script (Native Run)" : (currentUrl || "/api/proxy");
+      }
       if (authText) {
-        authText.innerText = appState.authToken ? "Terautentikasi (Sesi Aktif)" : "Belum Autentikasi / Perlu PIN";
-        authText.className = appState.authToken ? "font-medium text-emerald-600" : "font-medium text-amber-600";
+        if (isGas) {
+          authText.innerText = "Terautentikasi (Google Workspace / Apps Script)";
+          authText.className = "font-medium text-emerald-600";
+        } else {
+          authText.innerText = appState.authToken ? "Terautentikasi (Sesi Aktif)" : "Belum Autentikasi / Perlu PIN";
+          authText.className = appState.authToken ? "font-medium text-emerald-600" : "font-medium text-amber-600";
+        }
       }
 
       if (!dot || !txt) return;
+
+      if (isGas) {
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+        txt.innerText = "Google Apps Script (Direct)";
+        return;
+      }
 
       if (state === "loading") {
         dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
@@ -1113,9 +1151,9 @@
         dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
         txt.innerText = "Perlu PIN Akses";
       } else {
-        if (appState.authToken || appState.isGAS) {
+        if (appState.authToken) {
           dot.className = "w-2 h-2 rounded-full bg-emerald-400";
-          txt.innerText = "API Terhubung";
+          txt.innerText = "Online (Proxy Connected)";
         } else {
           dot.className = "w-2 h-2 rounded-full bg-emerald-400";
           txt.innerText = "Serverless Proxy";
@@ -1162,6 +1200,15 @@
       var input = document.getElementById("inputApiUrl");
       var resDiv = document.getElementById("apiTestResult");
       var btnTest = document.getElementById("btnTestApi");
+
+      if (isGasEnvironment() || appState.isGAS) {
+        if (resDiv) {
+          resDiv.className = "text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800 block";
+          resDiv.innerHTML = "<strong>✅ Lingkungan Google Apps Script Aktif!</strong><br>Aplikasi terhubung langsung ke Google Sheets melalui google.script.run native.";
+        }
+        return;
+      }
+
       var customUrl = input ? input.value.trim() : "";
       var targetTestUrl = customUrl || getActiveApiUrl();
 
@@ -1226,11 +1273,19 @@
       var method = (options.method || "GET").toUpperCase();
       var params = options.params || {};
       var payload = options.payload || null;
-      var apiUrl = getActiveApiUrl();
 
-      // 1. Direct call jika dibuka di dalam Google Apps Script tanpa API eksternal
-      if (!apiUrl && appState.isGAS) {
+      // 1. DUAL ENVIRONMENT: MODE GOOGLE APPS SCRIPT / GOOGLE SITES
+      // Jika berjalan di Apps Script Web App (/exec) atau iframe Google Sites, gunakan google.script.run secara native.
+      // Dilarang keras memanggil endpoint relatif Vercel /api/proxy di lingkungan Google.
+      if (isGasEnvironment() || appState.isGAS) {
+        updateApiStatusIndicator("online");
         return callGasDirect(action, params, payload);
+      }
+
+      // 2. DUAL ENVIRONMENT: MODE VERCEL (SERVERLESS API PROXY)
+      var apiUrl = getActiveApiUrl();
+      if (!apiUrl) {
+        throw new Error("Endpoint API Vercel tidak terkonfigurasi.");
       }
 
       updateApiStatusIndicator("loading");
@@ -1355,40 +1410,49 @@
 
     function callGasDirect(action, params, payload) {
       return new Promise(function(resolve, reject) {
-        if (!appState.isGAS) {
-          reject(new Error("Lingkungan Google Apps Script tidak terdeteksi."));
-          return;
-        }
+        var attempts = 0;
+        function execute() {
+          if (typeof google !== 'undefined' && google.script && google.script.run) {
+            var runner = google.script.run
+              .withSuccessHandler(function(response) { resolve(response); })
+              .withFailureHandler(function(err) {
+                console.error("GAS direct execution error:", err);
+                reject(new Error(err && err.message ? err.message : (typeof err === "string" ? err : JSON.stringify(err))));
+              });
 
-        var runner = google.script.run
-          .withSuccessHandler(function(response) { resolve(response); })
-          .withFailureHandler(function(err) { reject(err); });
-
-        if (action === "dashboard") {
-          runner.getDashboardData(params.periode, !!params.bypassCache);
-        } else if (action === "employees" || action === "karyawan") {
-          runner.getKaryawanData(!!params.bypassCache);
-        } else if (action === "attendance" || action === "absensi") {
-          runner.getAbsensiData(params.periode, !!params.bypassCache);
-        } else if (action === "reports" || action === "raport") {
-          runner.getRaportData(!!params.bypassCache);
-        } else if (action === "initial") {
-          runner.getInitialData(!!params.bypassCache);
-        } else if (action === "saveKaryawan") {
-          runner.saveKaryawan(payload);
-        } else if (action === "deleteKaryawan") {
-          runner.deleteKaryawan(payload.karyawanId || payload.id);
-        } else if (action === "saveAbsensi") {
-          runner.saveAbsensi(payload);
-        } else if (action === "deleteAbsensi") {
-          runner.deleteAbsensi(payload.karyawanId, payload.periode);
-        } else if (action === "saveRaport") {
-          runner.saveRaport(payload);
-        } else if (action === "deleteRaport") {
-          runner.deleteRaport(payload.rowIndex || payload.id);
-        } else {
-          reject(new Error("Action GAS tidak dikenali: " + action));
+            if (action === "dashboard") {
+              runner.getDashboardData(params.periode, !!params.bypassCache);
+            } else if (action === "employees" || action === "karyawan") {
+              runner.getKaryawanData(!!params.bypassCache);
+            } else if (action === "attendance" || action === "absensi") {
+              runner.getAbsensiData(params.periode, !!params.bypassCache);
+            } else if (action === "reports" || action === "raport") {
+              runner.getRaportData(!!params.bypassCache);
+            } else if (action === "initial") {
+              runner.getInitialData(!!params.bypassCache);
+            } else if (action === "saveKaryawan") {
+              runner.saveKaryawan(payload);
+            } else if (action === "deleteKaryawan") {
+              runner.deleteKaryawan(payload.karyawanId || payload.id);
+            } else if (action === "saveAbsensi") {
+              runner.saveAbsensi(payload);
+            } else if (action === "deleteAbsensi") {
+              runner.deleteAbsensi(payload.karyawanId, payload.periode);
+            } else if (action === "saveRaport") {
+              runner.saveRaport(payload);
+            } else if (action === "deleteRaport") {
+              runner.deleteRaport(payload.rowIndex || payload.id);
+            } else {
+              reject(new Error("Action GAS tidak dikenali: " + action));
+            }
+          } else if (attempts < 20) {
+            attempts++;
+            setTimeout(execute, 100);
+          } else {
+            reject(new Error("Layanan Google Apps Script (google.script.run) belum siap. Silakan muat ulang halaman."));
+          }
         }
+        execute();
       });
     }
 
@@ -1404,12 +1468,16 @@
 
       var tbody = document.getElementById("tbodyKritisList");
       if (tbody) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-xs text-rose-500 font-medium"><div class="max-w-md mx-auto space-y-2"><p>⚠️ ' + (msg || "Data belum dapat dimuat dari Google Spreadsheet.") + '</p><p class="text-[11px] text-slate-500">Silakan klik tombol <strong>API Backend</strong> di pojok kanan atas untuk memastikan URL Web App Google Apps Script telah disetel.</p></div></td></tr>';
+        var hint = (isGasEnvironment() || appState.isGAS)
+          ? "Pastikan izin eksekusi Google Apps Script telah disetujui (Authorize access) dan Spreadsheet terhubung."
+          : "Silakan periksa konfigurasi Vercel Environment Variables APPS_SCRIPT_URL atau klik tombol API Backend.";
+        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-xs text-rose-500 font-medium"><div class="max-w-md mx-auto space-y-2"><p>⚠️ ' + (msg || "Data belum dapat dimuat dari Google Spreadsheet.") + '</p><p class="text-[11px] text-slate-500">' + hint + '</p></div></td></tr>';
       }
     }
 
     // Inisialisasi Saat Dokumen Dimuat (Lazy Loading Pertama: Hanya Dashboard)
     document.addEventListener("DOMContentLoaded", function() {
+      appState.isGAS = isGasEnvironment();
       updateApiStatusIndicator();
       loadDashboardData(false);
     });

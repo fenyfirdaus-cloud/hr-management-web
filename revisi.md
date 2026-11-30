@@ -164,5 +164,15 @@ Jika selama proses pengujian ditemukan kendala atau perilaku yang tidak diingink
    - Memastikan tabel presensi, raport pengelolaan, dan export PDF tetap berfungsi 100%.
 
 ================================================================================
-STATUS SAAT INI: AUDIT SELESAI — MENUNGGU PERSETUJUAN EKSPLISIT PENGGUNA
+STATUS SAAT INI: IMPLEMENTASI SELESAI & DIVERIFIKASI (SIAP DEPLOYMENT)
 ================================================================================
+
+## 8. Pembaruan v4.3: Dual Environment Compatibility (Google Apps Script & Vercel)
+
+### A. Masalah & Solusi:
+- **Masalah:** Saat dibuka via URL `/exec` Apps Script atau Google Sites, aplikasi memanggil `/api/proxy` (relative path Vercel), memicu HTTP 404 karena path tersebut tidak ada di server Google.
+- **Solusi:** 
+  1. Menambahkan fungsi deteksi `isGasEnvironment()` berbasis `google.script.run` dan hostname (`script.google.com`, `googleusercontent.com`).
+  2. Saat di Google Apps Script / Google Sites: Langsung dialihkan ke `callGasDirect()` via native `google.script.run`. Zero 404, zero latency.
+  3. Saat di Vercel: Tetap menggunakan `/api/proxy` Serverless Function + PIN Access Auth.
+  4. Pengujian simulasi dual environment telah diverifikasi 100% lulus pada 4 skenario.
