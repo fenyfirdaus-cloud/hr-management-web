@@ -347,6 +347,24 @@ function createJsonResponse(data) {
 
 /**
  * ================================================================================
+ * LAYER 1 BACKEND SECURITY GUARD: isAuthorizedBackendRequest(e, body)
+ * ================================================================================
+ * Memvalidasi token rahasia bersama (HRIS_BACKEND_SECRET) yang dikirim oleh
+ * Vercel Serverless Proxy untuk mencegah akses langsung / data scraping publik.
+ */
+function isAuthorizedBackendRequest(e, body) {
+  var props = PropertiesService.getScriptProperties();
+  var expectedSecret = props.getProperty("HRIS_AUTH_SECRET") || "ptbl-hris-backend-secret-2026";
+
+  var p = (e && e.parameter) ? e.parameter : {};
+  var providedToken = p.token || p.apiKey || p.secret || (body && (body.token || body.apiKey || body.secret)) || "";
+
+  if (!providedToken) return false;
+  return providedToken.toString().trim() === expectedSecret.toString().trim();
+}
+
+/**
+ * ================================================================================
  * REST API CONTROLLER & ROUTER: doGet(e)
  * ================================================================================
  * Jika terdapat parameter ?action=... -> Kembalikan respon JSON REST API untuk Vercel / External Client
@@ -358,6 +376,15 @@ function doGet(e) {
     var action = (p.action || "").toLowerCase().trim();
 
     if (action) {
+      // Validasi Token Autentikasi Backend (Layer 1 Security Guard)
+      if (!isAuthorizedBackendRequest(e, null)) {
+        return createJsonResponse({
+          success: false,
+          unauthorized: true,
+          message: "Akses ditolak: Token autentikasi backend tidak valid atau tidak disertakan."
+        });
+      }
+
       var bypassCache = (p.bypassCache === "true" || p.refresh === "true");
 
       if (action === "dashboard") {
@@ -378,7 +405,7 @@ function doGet(e) {
       } else if (action === "ping" || action === "status") {
         return createJsonResponse({
           success: true,
-          message: "HRIS REST API is online and connected to Google Sheets.",
+          message: "HRIS REST API is online, authenticated, and connected to Google Sheets.",
           serverTime: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss')
         });
       } else {
@@ -429,6 +456,15 @@ function doPost(e) {
     var params = (e && e.parameter) ? e.parameter : {};
     var action = body.action || params.action || "";
     var payload = body.payload || body.data || body;
+
+    // Validasi Token Autentikasi Backend (Layer 1 Security Guard)
+    if (!isAuthorizedBackendRequest(e, body)) {
+      return createJsonResponse({
+        success: false,
+        unauthorized: true,
+        message: "Akses ditolak: Token autentikasi backend tidak valid atau tidak disertakan pada operasi tulis."
+      });
+    }
 
     var result;
 

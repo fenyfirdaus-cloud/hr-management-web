@@ -544,17 +544,46 @@
 
   </main>
 
+  <!-- ================= MODAL AUTENTIKASI PIN AKSES PENGGUNA (LAYER 2 AUTH) ================= -->
+  <div id="modalAuthPin" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 text-center">
+      <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shadow-inner mb-3">
+        🔐
+      </div>
+      <h3 class="text-base font-bold text-slate-800">Autentikasi Akses HRD</h3>
+      <p class="text-xs text-slate-500 mt-1">Masukkan PIN Otorisasi untuk membuka database dan laporan kehadiran PTBL.</p>
+
+      <form id="formAuthPin" onsubmit="handleAuthPinSubmit(event)" class="mt-5 space-y-4 text-left">
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1">PIN Akses Resmi *</label>
+          <input type="password" id="inputAuthPin" placeholder="Masukkan PIN..." required autofocus autocomplete="current-password" class="w-full text-center text-lg tracking-widest font-mono py-2.5 px-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 bg-slate-50">
+        </div>
+
+        <div class="flex items-center space-x-2">
+          <input type="checkbox" id="checkRememberDevice" checked class="w-4 h-4 text-emerald-600 border-slate-300 rounded focus:ring-emerald-500">
+          <label for="checkRememberDevice" class="text-xs text-slate-600">Ingat perangkat ini (30 Hari)</label>
+        </div>
+
+        <div id="authPinError" class="hidden text-xs p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-center font-medium"></div>
+
+        <button type="submit" id="btnSubmitAuthPin" class="w-full py-2.5 px-4 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition duration-150">
+          Buka Portal HRIS
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- ================= MODAL KONFIGURASI API BACKEND GOOGLE APPS SCRIPT ================= -->
   <div id="modalApiConfig" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden flex items-center justify-center p-4">
     <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200">
       <div class="flex items-center justify-between pb-4 border-b border-slate-100">
         <div class="flex items-center space-x-2.5">
           <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center font-bold">
-            ⚙️
+            🛡️
           </div>
           <div>
-            <h3 class="text-base font-bold text-slate-800">Pengaturan API Google Apps Script</h3>
-            <p class="text-xs text-slate-500">Hubungkan frontend Vercel ke database Google Spreadsheet</p>
+            <h3 class="text-base font-bold text-slate-800">Status Koneksi & Keamanan API</h3>
+            <p class="text-xs text-slate-500">Vercel Serverless API Proxy & Two-Layer Security Gateway</p>
           </div>
         </div>
         <button onclick="closeModalApiConfig()" class="text-slate-400 hover:text-slate-600 p-1.5 rounded-lg hover:bg-slate-100 transition">
@@ -563,29 +592,63 @@
       </div>
 
       <div class="py-4 space-y-4">
-        <div>
-          <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
-            URL Web App Apps Script (Exec)
-          </label>
-          <input type="url" id="inputApiUrl" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-xs font-mono p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 bg-slate-50/50">
-          <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
-            Dapatkan URL ini dari menu <strong>Deploy &gt; Kelola Deployment</strong> di Google Apps Script Anda. Pastikan opsi <em>Who has access</em> disetel ke <strong>Anyone</strong>.
-          </p>
+        <!-- Status Box Proxy -->
+        <div class="p-3.5 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">Mode Koneksi:</span>
+            <span class="font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">Serverless Proxy (Zero-Config)</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">Endpoint Aktif:</span>
+            <span id="activeEndpointText" class="font-mono text-slate-700 font-semibold">/api/proxy</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-500">Status Sesi Pengguna:</span>
+            <span id="authSessionStatusText" class="font-medium text-emerald-600">Terautentikasi (Sesi Aktif)</span>
+          </div>
         </div>
 
-        <div id="apiTestResult" class="hidden text-xs p-3 rounded-xl border"></div>
+        <!-- Tombol Kunci Sesi / Logout -->
+        <div class="flex items-center justify-between pt-1">
+          <button type="button" onclick="logoutUserSession()" class="text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-2 rounded-xl border border-rose-200 transition flex items-center space-x-1.5">
+            <span>🔒</span>
+            <span>Kunci Sesi / Logout</span>
+          </button>
+          <button type="button" onclick="toggleAdvancedApiOverride()" class="text-xs text-slate-500 hover:text-slate-700 underline">
+            Opsi Lanjutan (Manual Override)
+          </button>
+        </div>
+
+        <!-- Advanced Manual URL Override (Hidden by Default) -->
+        <div id="advancedApiOverrideBox" class="hidden pt-3 border-t border-slate-100 space-y-3">
+          <div>
+            <label class="block text-xs font-semibold uppercase tracking-wider text-slate-600 mb-1.5">
+              Override URL Web App Apps Script (Developer Only)
+            </label>
+            <input type="url" id="inputApiUrl" placeholder="Kosongkan untuk menggunakan /api/proxy otomatis" class="w-full text-xs font-mono p-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 text-slate-800 bg-slate-50/50">
+            <p class="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+              Biarkan kosong agar aplikasi otomatis menggunakan <strong>Vercel Serverless Proxy (/api/proxy)</strong> tanpa perlu setting pada setiap perangkat.
+            </p>
+          </div>
+          <div class="flex items-center justify-end space-x-2">
+            <button onclick="resetToDefaultProxy()" class="text-xs font-semibold text-slate-600 hover:bg-slate-100 px-3 py-1.5 rounded-xl border border-slate-200 transition">
+              Reset ke Default (/api/proxy)
+            </button>
+          </div>
+          <div id="apiTestResult" class="hidden text-xs p-3 rounded-xl border"></div>
+        </div>
       </div>
 
       <div class="flex items-center justify-between pt-4 border-t border-slate-100">
         <button onclick="testApiConnection()" id="btnTestApi" class="text-xs font-semibold text-emerald-600 hover:text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-3 py-2 rounded-xl border border-emerald-200 transition">
-          Tes Koneksi
+          Tes Koneksi Proxy
         </button>
         <div class="flex items-center space-x-2">
           <button onclick="closeModalApiConfig()" class="text-xs font-semibold text-slate-600 hover:text-slate-800 px-4 py-2 rounded-xl hover:bg-slate-100 transition">
-            Batal
+            Tutup
           </button>
           <button onclick="saveApiUrlFromModal()" class="text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-xl shadow-sm transition">
-            Simpan & Sinkronkan
+            Simpan Perubahan
           </button>
         </div>
       </div>
@@ -888,21 +951,22 @@
         karyawan: false
       },
       isLoading: false,
+      authToken: sessionStorage.getItem("HRIS_AUTH_TOKEN") || localStorage.getItem("HRIS_AUTH_TOKEN") || "",
       isGAS: (typeof google !== 'undefined' && google.script && google.script.run)
     };
 
     /**
      * ================================================================================
-     * KONFIGURASI REST API GOOGLE APPS SCRIPT WEB APP
+     * KONFIGURASI REST API SERVERLESS PROXY & GOOGLE APPS SCRIPT WEB APP
      * ================================================================================
-     * Mengalirkan data aktual dari Google Spreadsheet ke frontend Vercel
+     * Mengalirkan data aktual dari Google Spreadsheet ke frontend Vercel secara otomatis
      */
-    var API_BASE_URL = ""; // Dapat diisi URL /exec atau melalui modal pengaturan
+    var API_BASE_URL = "/api/proxy"; // Relative endpoint Vercel Serverless Proxy otomatis (Zero-Config)
 
     function getActiveApiUrl() {
       var stored = localStorage.getItem("HRIS_API_URL");
       if (stored && stored.trim()) return stored.trim();
-      return (API_BASE_URL || "").trim();
+      return (API_BASE_URL || "/api/proxy").trim();
     }
 
     function setActiveApiUrl(url) {
@@ -914,9 +978,129 @@
       updateApiStatusIndicator();
     }
 
+    function resetToDefaultProxy() {
+      localStorage.removeItem("HRIS_API_URL");
+      var input = document.getElementById("inputApiUrl");
+      if (input) input.value = "";
+      updateApiStatusIndicator();
+      var resDiv = document.getElementById("apiTestResult");
+      if (resDiv) {
+        resDiv.className = "text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800 block";
+        resDiv.innerHTML = "<strong>✅ Berhasil Reset!</strong><br>Aplikasi kini menggunakan Vercel Serverless Proxy (/api/proxy) otomatis.";
+      }
+      showToast("Konfigurasi di-reset ke /api/proxy otomatis.", "success");
+      loadDashboardData(true);
+    }
+
+    function toggleAdvancedApiOverride() {
+      var box = document.getElementById("advancedApiOverrideBox");
+      if (box) box.classList.toggle("hidden");
+    }
+
+    function openModalAuthPin(customMsg) {
+      var modal = document.getElementById("modalAuthPin");
+      var errDiv = document.getElementById("authPinError");
+      var input = document.getElementById("inputAuthPin");
+      if (errDiv) {
+        if (customMsg) {
+          errDiv.innerText = customMsg;
+          errDiv.classList.remove("hidden");
+        } else {
+          errDiv.classList.add("hidden");
+          errDiv.innerText = "";
+        }
+      }
+      if (input) {
+        input.value = "";
+        setTimeout(function() { input.focus(); }, 100);
+      }
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeModalAuthPin() {
+      var modal = document.getElementById("modalAuthPin");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    async function handleAuthPinSubmit(event) {
+      event.preventDefault();
+      var btn = document.getElementById("btnSubmitAuthPin");
+      var errDiv = document.getElementById("authPinError");
+      var input = document.getElementById("inputAuthPin");
+      var remember = document.getElementById("checkRememberDevice");
+      var pinVal = input ? input.value.trim() : "";
+
+      if (!pinVal) return;
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerText = "Memverifikasi...";
+      }
+      if (errDiv) errDiv.classList.add("hidden");
+
+      try {
+        var apiUrl = getActiveApiUrl();
+        var authUrl = apiUrl + (apiUrl.indexOf("?") === -1 ? "?" : "&") + "action=auth";
+        var res = await fetch(authUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pin: pinVal })
+        });
+
+        var data = await res.json();
+        if (data && data.success && data.token) {
+          appState.authToken = data.token;
+          sessionStorage.setItem("HRIS_AUTH_TOKEN", data.token);
+          if (remember && remember.checked) {
+            localStorage.setItem("HRIS_AUTH_TOKEN", data.token);
+          } else {
+            localStorage.removeItem("HRIS_AUTH_TOKEN");
+          }
+          closeModalAuthPin();
+          showToast(data.message || "Autentikasi berhasil! Memuat portal HRIS...", "success");
+          updateApiStatusIndicator("online");
+          hideApiErrorBanner();
+          appState.loadedTabs.dashboard = false;
+          loadDashboardData(true);
+        } else {
+          throw new Error(data && data.message ? data.message : "PIN Akses salah.");
+        }
+      } catch (err) {
+        if (errDiv) {
+          errDiv.innerText = err.message || "Gagal memverifikasi PIN Akses.";
+          errDiv.classList.remove("hidden");
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerText = "Buka Portal HRIS";
+        }
+      }
+    }
+
+    function logoutUserSession() {
+      appState.authToken = "";
+      sessionStorage.removeItem("HRIS_AUTH_TOKEN");
+      localStorage.removeItem("HRIS_AUTH_TOKEN");
+      closeModalApiConfig();
+      updateApiStatusIndicator();
+      showToast("Sesi berhasil dikunci. Silakan masukkan PIN untuk membuka kembali.", "info");
+      openModalAuthPin("Sesi Anda telah dikunci. Masukkan PIN Akses untuk melanjutkan.");
+    }
+
     function updateApiStatusIndicator(state) {
       var dot = document.getElementById("apiStatusDot");
       var txt = document.getElementById("apiStatusText");
+      var activeEp = document.getElementById("activeEndpointText");
+      var authText = document.getElementById("authSessionStatusText");
+
+      var currentUrl = getActiveApiUrl();
+      if (activeEp) activeEp.innerText = currentUrl || "/api/proxy";
+      if (authText) {
+        authText.innerText = appState.authToken ? "Terautentikasi (Sesi Aktif)" : "Belum Autentikasi / Perlu PIN";
+        authText.className = appState.authToken ? "font-medium text-emerald-600" : "font-medium text-amber-600";
+      }
+
       if (!dot || !txt) return;
 
       if (state === "loading") {
@@ -925,17 +1109,16 @@
       } else if (state === "error") {
         dot.className = "w-2 h-2 rounded-full bg-rose-500";
         txt.innerText = "API Terputus";
-      } else if (state === "not_configured") {
-        dot.className = "w-2 h-2 rounded-full bg-rose-400";
-        txt.innerText = "Atur URL API";
+      } else if (state === "auth_required") {
+        dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+        txt.innerText = "Perlu PIN Akses";
       } else {
-        var currentUrl = getActiveApiUrl();
-        if (currentUrl || appState.isGAS) {
+        if (appState.authToken || appState.isGAS) {
           dot.className = "w-2 h-2 rounded-full bg-emerald-400";
           txt.innerText = "API Terhubung";
         } else {
-          dot.className = "w-2 h-2 rounded-full bg-amber-400";
-          txt.innerText = "API Belum Diatur";
+          dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+          txt.innerText = "Serverless Proxy";
         }
       }
     }
@@ -958,12 +1141,14 @@
 
     function openModalApiConfig() {
       var input = document.getElementById("inputApiUrl");
-      if (input) input.value = getActiveApiUrl();
+      var stored = localStorage.getItem("HRIS_API_URL") || "";
+      if (input) input.value = stored;
       var resDiv = document.getElementById("apiTestResult");
       if (resDiv) {
         resDiv.classList.add("hidden");
         resDiv.innerHTML = "";
       }
+      updateApiStatusIndicator();
       var modal = document.getElementById("modalApiConfig");
       if (modal) modal.classList.remove("hidden");
     }
@@ -977,15 +1162,8 @@
       var input = document.getElementById("inputApiUrl");
       var resDiv = document.getElementById("apiTestResult");
       var btnTest = document.getElementById("btnTestApi");
-      var url = input ? input.value.trim() : "";
-
-      if (!url) {
-        if (resDiv) {
-          resDiv.className = "text-xs p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-700 block";
-          resDiv.innerText = "Silakan masukkan URL Web App Google Apps Script terlebih dahulu.";
-        }
-        return;
-      }
+      var customUrl = input ? input.value.trim() : "";
+      var targetTestUrl = customUrl || getActiveApiUrl();
 
       if (btnTest) {
         btnTest.disabled = true;
@@ -993,11 +1171,11 @@
       }
       if (resDiv) {
         resDiv.className = "text-xs p-3 rounded-xl border bg-amber-50 border-amber-200 text-amber-700 block";
-        resDiv.innerText = "Menghubungkan ke API Google Apps Script...";
+        resDiv.innerText = "Menghubungkan ke endpoint " + targetTestUrl + "...";
       }
 
       try {
-        var pingUrl = url + (url.indexOf("?") === -1 ? "?" : "&") + "action=ping&_t=" + Date.now();
+        var pingUrl = targetTestUrl + (targetTestUrl.indexOf("?") === -1 ? "?" : "&") + "action=ping&_t=" + Date.now();
         var response = await fetch(pingUrl, {
           method: "GET",
           mode: "cors",
@@ -1007,7 +1185,7 @@
         if (data && data.success) {
           if (resDiv) {
             resDiv.className = "text-xs p-3 rounded-xl border bg-emerald-50 border-emerald-200 text-emerald-800 block";
-            resDiv.innerHTML = "<strong>✅ Koneksi Berhasil!</strong><br>" + (data.message || "API aktif.") + " (Server: " + (data.serverTime || "-") + ")";
+            resDiv.innerHTML = "<strong>✅ Koneksi Berhasil!</strong><br>" + (data.message || "Endpoint aktif.") + " (Server: " + (data.serverTime || "-") + ")" + (data.configured === false ? "<br><span class='text-amber-700 font-bold'>⚠️ Catatan: APPS_SCRIPT_URL belum disetel di Vercel Settings.</span>" : "");
           }
         } else {
           throw new Error(data && data.message ? data.message : "Respon tidak valid dari server.");
@@ -1015,12 +1193,12 @@
       } catch (err) {
         if (resDiv) {
           resDiv.className = "text-xs p-3 rounded-xl border bg-rose-50 border-rose-200 text-rose-800 block";
-          resDiv.innerHTML = "<strong>❌ Gagal Terhubung:</strong> " + err.message + "<br><span class='text-[10px] text-rose-600'>Pastikan deployment disetel ke 'Who has access: Anyone' dan URL berakhiran /exec.</span>";
+          resDiv.innerHTML = "<strong>❌ Gagal Terhubung:</strong> " + err.message + "<br><span class='text-[10px] text-rose-600'>Pastikan Vercel Serverless Function aktif atau deployment Apps Script disetel ke 'Who has access: Anyone'.</span>";
         }
       } finally {
         if (btnTest) {
           btnTest.disabled = false;
-          btnTest.innerText = "Tes Koneksi";
+          btnTest.innerText = "Tes Koneksi Proxy";
         }
       }
     }
@@ -1030,7 +1208,7 @@
       var url = input ? input.value.trim() : "";
       setActiveApiUrl(url);
       closeModalApiConfig();
-      showToast("URL API tersimpan. Memuat data real dari Google Spreadsheet...", "success");
+      showToast("Pengaturan tersimpan. Memuat data real...", "success");
       appState.loadedTabs.dashboard = false;
       appState.loadedTabs.absensi = false;
       appState.loadedTabs.raport = false;
@@ -1055,17 +1233,16 @@
         return callGasDirect(action, params, payload);
       }
 
-      // 2. Jika di Vercel tapi URL belum disetel
-      if (!apiUrl) {
-        updateApiStatusIndicator("not_configured");
-        var errorMsg = "URL API Google Apps Script belum dikonfigurasi. Klik tombol 'API Backend' di kanan atas untuk memasukkan URL Web App deployment Anda.";
-        showApiErrorBanner("API Google Apps Script Belum Dikonfigurasi", errorMsg);
-        throw new Error(errorMsg);
-      }
-
       updateApiStatusIndicator("loading");
 
-      // 3. HTTP GET
+      var reqHeaders = {
+        "Accept": "application/json"
+      };
+      if (appState.authToken) {
+        reqHeaders["x-hris-auth"] = appState.authToken;
+      }
+
+      // 2. HTTP GET
       if (method === "GET") {
         var queryParts = ["action=" + encodeURIComponent(action), "_t=" + Date.now()];
         for (var key in params) {
@@ -1073,31 +1250,59 @@
             queryParts.push(encodeURIComponent(key) + "=" + encodeURIComponent(params[key]));
           }
         }
+        if (appState.authToken) {
+          queryParts.push("auth_token=" + encodeURIComponent(appState.authToken));
+        }
+
         var fullUrl = apiUrl + (apiUrl.indexOf("?") === -1 ? "?" : "&") + queryParts.join("&");
 
         try {
           var res = await fetch(fullUrl, {
             method: "GET",
             mode: "cors",
-            redirect: "follow"
+            redirect: "follow",
+            headers: reqHeaders
           });
 
+          if (res.status === 401) {
+            updateApiStatusIndicator("auth_required");
+            var errData = {};
+            try { errData = await res.json(); } catch(e) {}
+            openModalAuthPin(errData.message || "Silakan masukkan PIN Akses HRD untuk membuka portal.");
+            throw new Error(errData.message || "Autentikasi PIN diperlukan.");
+          }
+
           if (!res.ok) {
-            throw new Error("HTTP " + res.status + " " + res.statusText);
+            var errBody = await res.text();
+            var parsedErr = {};
+            try { parsedErr = JSON.parse(errBody); } catch(pe) {}
+            if (parsedErr.authRequired) {
+              openModalAuthPin(parsedErr.message);
+              throw new Error(parsedErr.message);
+            }
+            throw new Error("HTTP " + res.status + " " + (parsedErr.message || res.statusText));
           }
 
           var json = await res.json();
+          if (json && json.authRequired) {
+            openModalAuthPin(json.message);
+            throw new Error(json.message);
+          }
+
           updateApiStatusIndicator("online");
           hideApiErrorBanner();
           return json;
         } catch (err) {
+          if (err.message && err.message.indexOf("Autentikasi PIN") !== -1) {
+            throw err;
+          }
           updateApiStatusIndicator("error");
-          showApiErrorBanner("Gagal Mengambil Data Real", "Kesalahan koneksi API: " + err.message + ". Pastikan Apps Script Web App di-deploy dengan akses 'Anyone'.");
+          showApiErrorBanner("Gagal Mengambil Data Real", "Kesalahan koneksi API: " + err.message + ". Pastikan Vercel Environment Variables APPS_SCRIPT_URL sudah dikonfigurasi.");
           throw err;
         }
       }
 
-      // 4. HTTP POST (Menggunakan text/plain agar browser tidak mengirim preflight OPTIONS CORS)
+      // 3. HTTP POST (Menggunakan text/plain agar browser tidak mengirim preflight OPTIONS CORS)
       if (method === "POST") {
         var postBody = JSON.stringify({
           action: action,
@@ -1110,20 +1315,37 @@
             mode: "cors",
             redirect: "follow",
             headers: {
-              "Content-Type": "text/plain;charset=utf-8"
+              "Content-Type": "text/plain;charset=utf-8",
+              "x-hris-auth": appState.authToken || ""
             },
             body: postBody
           });
+
+          if (postRes.status === 401) {
+            updateApiStatusIndicator("auth_required");
+            var errPost = {};
+            try { errPost = await postRes.json(); } catch(e) {}
+            openModalAuthPin(errPost.message || "Sesi kedaluwarsa. Silakan masukkan PIN Akses HRD.");
+            throw new Error(errPost.message || "Autentikasi PIN diperlukan.");
+          }
 
           if (!postRes.ok) {
             throw new Error("HTTP POST " + postRes.status + " " + postRes.statusText);
           }
 
           var postJson = await postRes.json();
+          if (postJson && postJson.authRequired) {
+            openModalAuthPin(postJson.message);
+            throw new Error(postJson.message);
+          }
+
           updateApiStatusIndicator("online");
           hideApiErrorBanner();
           return postJson;
         } catch (err) {
+          if (err.message && err.message.indexOf("Autentikasi PIN") !== -1) {
+            throw err;
+          }
           updateApiStatusIndicator("error");
           showApiErrorBanner("Gagal Menyimpan Data ke Server", "Gagal mengirim data: " + err.message);
           throw err;

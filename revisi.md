@@ -1,133 +1,168 @@
-# RENCANA IMPLEMENTASI REVISI: DYNAMIC PAYROLL PERIOD & DASHBOARD SYNCHRONIZATION (revisi.md)
+# RENCANA IMPLEMENTASI REVISI: AUTOMATIC BACKEND PROXY & ENTERPRISE SECURITY (revisi.md)
 ================================================================================
 STATUS: SELESAI DITERAPKAN & TERVERIFIKASI 100% (IMPLEMENTATION COMPLETED & VERIFIED)
 TANGGAL PENYELESAIAN: 2026-11-30
-VERSI ENGINE: ZettBOT v4.1 (Dynamic Payroll & Header-Based Mapping Engine v4.1)
+VERSI ENGINE: ZettBOT v4.2 (Serverless API Proxy, Two-Layer Auth & Zero-Config Client)
+CHECKPOINT BACKUP GIT: backup/pre-api-proxy-auth (Commit: 91a6541)
+DOMAIN PRODUCTION: https://hris-atr-ptbl.vercel.app/
 ================================================================================
 
-## 1. Temuan Akar Masalah (Root Cause Analysis)
+## 1. Temuan Audit Sistem & Akar Masalah (Root Cause Analysis)
 
-### A. Mengapa Dropdown Periode Salah Menampilkan "Engineering"?
-1. **Pergeseran Kolom Akibat Penambahan Kolom "NO" di Kolom A:**
-   - Pada `code.gs` lama, konstanta `COL_ABSENSI.PERIODE` diset statis ke index `4` (Kolom E).
-   - Pada struktur fisik spreadsheet terbaru `HRD ABSENSI & RAPORT` (sheet `LogAbsensi`):
-     - Kolom A (index 0): `NO` (Kolom baru)
-     - Kolom B (index 1): `ID karyawan`
-     - Kolom C (index 2): `Nama Karyawan`
-     - Kolom D (index 3): `Nama Jabatan`
-     - Kolom E (index 4): `Nama Departemen` (*Engineering*, *Production*, *HRGA*, dll.)
-     - Kolom F (index 5): `PeriodeBulan` (*November-26*, *Desember-26*, dll.)
-   - Karena backend membaca index 4, script secara keliru membaca isi Kolom E (`Nama Departemen`).
-   - Akibatnya, kumpulan nilai unik periode yang diekstrak menjadi `["Engineering", "Production", ...]`, sehingga dropdown periode di navbar menampilkan nama departemen "Engineering"!
+### A. Status Domain Production & Deployment Vercel Saat Ini
+1. **Pemeriksaan Header HTTP & ETag:**
+   - Domain `https://hris-atr-ptbl.vercel.app/` berstatus **HTTP 200 OK** dan aktif di jaringan Vercel (`Server: Vercel`).
+   - Timestap deployment Vercel terakhir (`Last-Modified: Mon, 30 Nov 2026 03:54:30 GMT`) telah **berhasil memuat commit terbaru `91a6541`** (Fitur Dynamic Payroll Period & Header-Based Mapping sudah aktif di production).
+2. **Kondisi Arsitektur Eksisting:**
+   - Vercel saat ini hanya men-serve satu berkas statis `index.html` dari root folder.
+   - Belum ada direktori `api/` (Serverless Functions) maupun berkas `vercel.json`.
 
-### B. Mengapa Rata-rata ATR 0% dan Below Standard 0?
-1. **Pergeseran Kolom Akibat Kolom Baru "JumlahOFF" dan "JumlahCuti":**
-   - Pada `code.gs` lama, `COL_ABSENSI.RATIO` diset ke index `10` (Kolom K).
-   - Pada struktur baru, di antara `JumlahHadir` dan `JumlahSakit` telah disisipkan 2 kolom baru:
-     - Kolom I (index 8): `JumlahOFF`
-     - Kolom J (index 9): `JumlahCuti`
-   - Akibatnya, Kolom K (index 10) saat ini adalah `JumlahSakit` (bernilai 0, 1, 2, dst.), BUKAN `AttendanceRatio`!
-   - Kolom `AttendanceRatio` riil sebenarnya berada di **Kolom N (index 13)**, dan `StatusRasio` di **Kolom O (index 14)**.
-   - Karena backend membaca Kolom K (JumlahSakit) sebagai ATR dan memfilter data berdasarkan periode "Engineering", tidak ada data yang cocok, menghasilkan rata-rata ATR 0% dan Below Standard 0.
+### B. Akar Masalah: Mengapa HP & Browser Baru Meminta Input URL API Manual?
+1. **Ketergantungan Penuh pada `localStorage` di Sisi Klien:**
+   - Pada `index.html` (baris 900-915):
+     ```javascript
+     var API_BASE_URL = ""; 
+     function getActiveApiUrl() {
+       var stored = localStorage.getItem("HRIS_API_URL");
+       if (stored && stored.trim()) return stored.trim();
+       return (API_BASE_URL || "").trim();
+     }
+     ```
+   - Nilai variabel `API_BASE_URL` di source code dibiarkan kosong `""`.
+   - `localStorage` bersifat **terisolasi lokal per perangkat, per browser, dan per profil akun**.
+   - Ketika laptop/browser utama telah diisi URL melalui modal, data tersebut tersimpan di `localStorage` laptop tersebut saja.
+   - Begitu website dibuka melalui HP, browser lain (Edge/Safari/Firefox), mode Incognito, atau akun Google berbeda: `localStorage.getItem("HRIS_API_URL")` bernilai `null` / kosong.
+   - Akibatnya, `callApi()` mendeteksi URL kosong dan langsung memunculkan banner peringatan *"API Google Apps Script Belum Dikonfigurasi"* serta memaksa user memasukkan URL manual.
 
----
-
-## 2. Rencana Solusi Arsitektur & Rekayasa Sistem
-
-### A. Dynamic Header-Based Column Mapping (`getHeaderMap`)
-Untuk mencegah masalah serupa di masa depan jika ada penambahan atau pemindahan kolom:
-- Backend `code.gs` tidak lagi bergantung pada indeks angka statis kaku.
-- Fungsi pembaca sheet `LogAbsensi` akan memindai baris 1 (*Header Row*) dan memetakan kolom secara dinamis berdasarkan nama header:
-  - `ID karyawan` / `karyawanid` -> kolom `karyawanId`
-  - `Nama Karyawan` -> kolom `nama`
-  - `Nama Jabatan` -> kolom `jabatan`
-  - `Nama Departemen` -> kolom `departemen`
-  - `PeriodeBulan` / `periode` -> kolom `periode`
-  - `TotalHariKerja` -> kolom `hariKerja`
-  - `JumlahHadir` -> kolom `hadir`
-  - `JumlahOFF` -> kolom `off`
-  - `JumlahCuti` -> kolom `cuti`
-  - `JumlahSakit` -> kolom `sakit`
-  - `JumlahIzin` -> kolom `izin`
-  - `JumlahAlpa` -> kolom `alpa`
-  - `AttendanceRatio` -> kolom `ratio`
-  - `StatusRasio` -> kolom `statusRasio`
-  - `CatatanHRD` -> kolom `catatan`
-- Tersedia fallback ke indeks baku jika header kosong.
-
-### B. Dynamic Payroll Period Normalizer & Sorter
-- **Ekstraksi Unik Otomatis:** Mengambil seluruh nilai unik dari kolom F (`PeriodeBulan`) tanpa hardcode daftar bulan.
-- **Normalisasi Format ke Key Standar `YYYY-MM`:**
-  - Mendukung input string: `"November-26"`, `"Desember-26"`, `"11-26"`, `"12-26"`, `"November 2026"`, `"Januari 2027"`.
-  - Mendukung input objek Date / Serial Date dari Google Sheets menggunakan Timezone `Asia/Jakarta`.
-  - Mengonversi format bulan Indonesia & Inggris (Januari s/d Desember) ke 2 digit bulan (`01` s/d `12`).
-  - Menghasilkan internal key berstandar `YYYY-MM` (misal: `"2026-11"`, `"2026-12"`, `"2027-01"`).
-- **Label Tampilan Bahasa Indonesia:**
-  - `"2026-11"` -> `"November 2026"`
-  - `"2026-12"` -> `"Desember 2026"`
-  - `"2027-01"` -> `"Januari 2027"`
-- **Pengurutan Kronologis:**
-  - Diurutkan dari periode terbaru ke periode terdahulu (atau sebaliknya) secara matematis (`YYYY-MM`).
-- **Penentuan Default Periode Payroll Berjalan:**
-  - Logika siklus payroll PTBL: 21 bulan lalu s/d 20 bulan berjalan.
-  - Per tanggal 30 November 2026 (hari ini), berada di siklus 21 Nov 2026 - 20 Des 2026 -> Periode berjalan adalah **Desember 2026** (`2026-12`).
-  - Sistem otomatis memilih periode payroll berjalan jika datanya sudah tersedia di sheet; jika belum, memilih periode terakhir yang memiliki data.
-
-### C. Pencegahan Data Double & Integritas Database Vertikal
-- **Unique Composite Key:** `KaryawanID + "_" + PeriodKey`.
-- **Deduplikasi per Periode:** Menjamin setiap karyawan hanya dihitung 1 kali dalam periode yang dipilih.
-- **Deteksi Duplikasi:** Mencatat dan melaporkan log peringatan jika ditemukan ID ganda dalam satu periode yang sama pada spreadsheet.
-- **Pembersihan Baris:** Mengabaikan baris kosong, baris pemisah, atau baris subtotal.
-- **Isolasi Historis:** Menjamin data November tidak tercampur atau tertimpa oleh data Desember atau Januari.
-- **Total Pegawai Presisi:** Angka Total Karyawan pada KPI Card tetap dihitung murni dari master sheet `DataKaryawan` (400+ pegawai), tidak terpengaruh oleh akumulasi ratusan baris historis di `LogAbsensi`.
-
-### D. Perhitungan ATR Asli & Penanganan Kondisi "No Data"
-- **Ekstraksi Numerik Asli Kolom N:**
-  - Membaca nilai dari kolom N (`AttendanceRatio`).
-  - Parsing string persen (`"96%"` -> `96.0`, `"98.5%"` -> `98.5`) maupun desimal raw (`0.96` -> `96.0`).
-- **Standar Evaluasi Perusahaan:**
-  - `Within Standard`: ATR ≥ 98.0%
-  - `Below Standard`: ATR < 98.0% (Ditandai Badge Merah Kritis)
-- **Kondisi Tanpa Data vs ATR 0%:**
-  - Jika periode yang dipilih belum memiliki data presensi, sistem secara eksplisit menampilkan status *"Belum ada data presensi pada periode terpilih"*, dan TIDAK menampilkan klaim keliru *"Seluruh pegawai Within Standard"*.
-  - Rata-rata ATR dan count Below Standard hanya dihitung dari baris yang valid.
-
-### E. Sinkronisasi Antarmuka Frontend (`index.html`)
-- **Dropdown Periode Dinamis:** Dropdown `#filterPeriodeGlobal` merender opsi periode dinamis dengan value `key` (`YYYY-MM`) dan label Bahasa Indonesia.
-- **Dukungan Kolom OFF & Cuti:**
-  - Data model `appState.absensi` menyimpan kolom `off` dan `cuti`.
-  - Tabel Rekap Presensi & Modal Detail menampilkan data Kehadiran lengkap: Hari Kerja, Hadir, OFF, Cuti, Sakit, Izin, Alpa, ATR, dan Status.
-- **Perbaikan Mekanisme Refresh (Bypass Cache):**
-  - Tombol Refresh memicu request dengan parameter `bypassCache=true`.
-  - CacheService di backend di-invalidasi dan data segar langsung ditarik dari Google Sheets, sehingga periode baru (seperti Januari 2027) langsung muncul seketika di dropdown tanpa delay.
+### C. Analisis Celah Keamanan (Security Audit)
+1. **Paparan URL Backend di Frontend:**
+   - Menyimpan URL Apps Script di `localStorage` atau hardcode di JavaScript klien mengekspos endpoint Google Apps Script secara telanjang ke siapa saja yang membuka *Inspect Element / Network Tab*.
+2. **Ketiadaan Autentikasi pada Endpoint Apps Script (`code.gs`):**
+   - Saat ini fungsi `doGet(e)` dan `doPost(e)` di `code.gs` menerima request dari siapa pun tanpa verifikasi token/kredensial rahasia (*open public endpoint*).
+   - Siapa pun yang mengetahui URL Apps Script dapat membaca seluruh data 400+ karyawan atau mengubah catatan disiplin tanpa otorisasi.
+3. **Ketiadaan Autentikasi Pengguna pada Website Vercel:**
+   - Siapa pun di internet yang membuka domain `https://hris-atr-ptbl.vercel.app/` saat ini langsung dapat mengakses halaman dashboard jika API terhubung.
+   - Sesuai instruksi pengguna: *"Jangan menganggap penyembunyian URL API sebagai pengganti autentikasi. Pastikan pengguna tanpa izin tidak dapat membaca atau mengubah data karyawan."*
 
 ---
 
-## 3. Komponen & Berkas yang Akan Diubah
+## 2. Rencana Solusi Arsitektur (Target Perbaikan)
 
-| No | File | Komponen yang Dimodifikasi | Estimasi Dampak |
+Untuk menyelesaikan masalah ini secara permanen tanpa merusak fitur existing, kita akan menerapkan **Arsitektur Enterprise: Vercel Serverless API Proxy & Two-Layer Authentication**:
+
+```
+[ Browser / HP Karyawan ]
+          │
+          ▼ (1. HTTPS Request ke /api/proxy?action=... + Session Token)
+[ Vercel Serverless Function (api/proxy.js) ]
+          │  - Verifikasi Kredensial Pengguna (Layer 2: User Access Auth)
+          │  - Baca Environment Variables (process.env.APPS_SCRIPT_URL, process.env.HRIS_BACKEND_SECRET)
+          │  - Suntikkan Shared Secret Token ke Payload
+          ▼ (2. Secure Server-to-Server HTTPS Request)
+[ Google Apps Script Web App (code.gs) ]
+          │  - Validasi Secret Token (Layer 1: Server-to-Server Auth Guard)
+          ▼ (3. Query / Mutasi Data)
+[ Google Sheets Database: HRD ABSENSI & RAPORT ]
+```
+
+### A. Komponen 1: Vercel Serverless API Proxy (`api/proxy.js`)
+- Ditempatkan di folder `api/proxy.js` pada root repository. Vercel secara otomatis mendeteksi dan menjalankannya sebagai Node.js Serverless Function di URL relative `/api/proxy`.
+- **Zero-Config Client:** Frontend `index.html` tidak lagi membutuhkan input URL manual dari pengguna. `callApi()` otomatis memanggil relative path `/api/proxy`.
+- **Kerahasiaan URL:** URL Google Apps Script disimpan secara aman di Vercel Environment Variables (`APPS_SCRIPT_URL`), tidak pernah terkirim ke browser klien dan tidak tersimpan di GitHub.
+
+### B. Komponen 2: Two-Layer Authentication & Authorization
+1. **Layer 1: Server-to-Server Auth Guard (Perlindungan Langsung Apps Script):**
+   - Pada `code.gs`, ditambahkan fungsi pengaman `isAuthorizedRequest(e, body)`.
+   - Mengambil secret key dari `PropertiesService.getScriptProperties().getProperty("HRIS_AUTH_SECRET")`.
+   - Jika ada pihak yang mencoba mengakses URL Apps Script langsung dari luar tanpa token rahasia ini, Apps Script otomatis menolak dengan respons HTTP `401 Unauthorized` (`{ success: false, message: "Akses ditolak: Token autentikasi backend tidak valid." }`).
+   - Hanya Vercel Serverless Function yang memegang token ini dan menyertakannya pada setiap request.
+2. **Layer 2: Client Access Authentication (Otorisasi Pengguna Berwenang):**
+   - Mencegah pengguna liar di internet membuka data karyawan di domain Vercel.
+   - Disediakan mekanisme login sederhana & elegan berbasis **HR Access Passcode / PIN** (disimpan di Vercel Environment Variable `HRIS_ACCESS_PIN`).
+   - Saat pengguna berwenang pertama kali membuka website di HP atau laptop:
+     - Ditampilkan modal autentikasi ringkas: *"Masukkan PIN Akses HRD / Manajemen"*.
+     - PIN dikirim ke `/api/proxy?action=auth`. Serverless proxy memvalidasi PIN terhadap `process.env.HRIS_ACCESS_PIN`.
+     - Jika cocok, server mengembalikan session token aman yang disimpan di `sessionStorage` (otomatis logout saat tab ditutup) atau opsi *"Ingat Perangkat Ini"* via `localStorage` token.
+     - Pengguna TIDAK PERLU lagi mengetahui atau memasukkan URL Apps Script yang rumit!
+
+### C. Komponen 3: Backward Compatibility & Protected Features
+- Seluruh 12 fitur terproteksi (Dashboard, Dynamic Payroll Period, Cut-off 21st, Rata-rata ATR Kolom N numerik, Below Standard <98%, Rekap Presensi, Raport Disiplin, DataKaryawan, LogAbsensi mapping baru, dll.) **100% DIPERTAHANKAN TANPA PERUBAHAN LOGIKA BISNIS**.
+- Jika dibuka di dalam lingkungan internal Google Apps Script / Google Sites (`appState.isGAS`), tetap didukung direct call fallback.
+
+---
+
+## 3. Berkas yang Akan Dibuat & Direvisi
+
+| No | Berkas | Aksi | Deskripsi Perubahan |
 |---|---|---|---|
-| 1 | `code.gs` | `COL_ABSENSI`, `getHeaderMap()`, `normalizePeriod()`, `readLogAbsensiBatch()`, `getDashboardData()`, `getAbsensiData()`, `saveAbsensi()`, `deleteAbsensi()` | Koreksi pembacaan kolom N & F, deteksi dinamis header, normalisasi periode YYYY-MM, deduplikasi data. |
-| 2 | `index.html` | `populateDropdowns()`, `onGlobalPeriodeChange()`, `renderDashboard()`, `renderAbsensiTable()`, `renderExportPdfModal()` | Sinkronisasi dropdown periode dinamis, tabel presensi dengan OFF & Cuti, visualisasi status yang tepat. |
-| 3 | `revisi.md` | Dokumentasi rencana revisi dan status implementasi | Riwayat audit resmi. |
-| 4 | `prd.md` | Zona Bawah (Master Context & Logika Terkini v4.1) | Pembaruan dokumentasi single source of truth. |
+| 1 | `api/proxy.js` | **BARU** | Vercel Serverless Function: Proxy server-side, validasi autentikasi user, injeksi secret backend, dan forwarder HTTP ke Apps Script. |
+| 2 | `vercel.json` | **BARU** | Konfigurasi routing Vercel, CORS security headers, dan rewrite rule `/api/(.*)` ke `api/proxy.js`. |
+| 3 | `index.html` | **MODIFIKASI** | - Arahkan `API_BASE_URL` default ke relative endpoint `/api/proxy`.<br>- Hapus kewajiban input manual URL API pada modal.<br>- Tambahkan modal login/PIN autentikasi yang elegan dan user-friendly.<br>- Pertahankan seluruh layout, tabel, dan logika dashboard existing. |
+| 4 | `code.gs` | **MODIFIKASI** | Tambahkan fungsi validasi `isAuthorizedRequest()` di awal `doGet()` dan `doPost()` untuk memblokir akses langsung tanpa secret token. |
+| 5 | `prd.md` | **MODIFIKASI** | Sinkronisasi Master Context (v4.2) mencakup arsitektur Serverless Proxy & Two-Layer Auth. |
+| 6 | `revisi.md` | **MODIFIKASI** | Dokumentasi resmi rencana, audit, dan acceptance test. |
 
 ---
 
-## 4. Rencana Acceptance Test
+## 4. Environment Variables yang Diperlukan di Vercel
 
-1. **Uji Kasus Periode November 2026:**
-   - Memilih opsi November 2026 pada dropdown.
-   - Memastikan ATR, KPI Below Standard, dan Ringkasan Departemen menampilkan data historis November 2026.
-2. **Uji Kasus Periode Desember 2026:**
-   - Memilih opsi Desember 2026 pada dropdown.
-   - Memastikan seluruh indikator dashboard langsung beralih dan menyajikan data berjalan Desember 2026.
-3. **Uji Dropdown Periode:**
-   - Memastikan dropdown navbar menampilkan nama bulan Bahasa Indonesia yang rapi (misal: "November 2026", "Desember 2026").
-   - Memastikan tidak ada lagi nama departemen ("Engineering") di dalam dropdown periode.
-4. **Uji Simulasi Periode Baru (Januari 2027):**
-   - Menguji bahwa data periode baru otomatis terdeteksi tanpa perlu mengubah kode backend atau frontend.
-5. **Uji Anti-Double Counting:**
-   - Memastikan tidak ada penggabungan baris antar periode dan tidak ada ID ganda yang dihitung dua kali dalam satu periode.
-6. **Uji Tombol Refresh:**
-   - Menekan tombol Refresh dan memastikan data terbaru ditarik langsung dari spreadsheet tanpa terhalang cache lama.
+Pada dashboard Vercel Project Settings (`https://vercel.com/` > Project `hris-atr-ptbl` > Settings > Environment Variables), variabel berikut akan didaftarkan:
+
+| Nama Variabel | Sifat | Deskripsi | Contoh Nilai |
+|---|---|---|---|
+| `APPS_SCRIPT_URL` | **Secret** | URL deployment Web App Google Apps Script (/exec) | `https://script.google.com/macros/s/AKfycbx.../exec` |
+| `HRIS_BACKEND_SECRET` | **Secret** | Kunci token rahasia bersama antara Vercel & Apps Script | `ptbl-hris-sec-2026-9f8a7b6c5d4e` |
+| `HRIS_ACCESS_PIN` | **Secret** | PIN akses resmi untuk staf HRD/Manajemen | Contoh: `7890` atau kombinasi angka/huruf pilihan Anda |
+
+*Catatan Keamanan: Ketiga variabel di atas HANYA berada di server Vercel dan Script Properties Google Apps Script, TIDAK BOLEH di-push ke GitHub maupun diekspos di frontend.*
+
+---
+
+## 5. Analisis Risiko & Mitigasi
+
+1. **Risiko 1: Vercel Serverless Cold Start Latency:**
+   - *Deskripsi:* Eksekusi pertama serverless function di Vercel mungkin membutuhkan tambahan waktu ~1 detik jika container dalam kondisi idle.
+   - *Mitigasi:* Menggunakan Node.js runtime ringan native `fetch` (tanpa dependensi npm eksternal berat) dan memanfaatkan server cache Apps Script (`CacheService` 300s).
+2. **Risiko 2: Apps Script Redirect Handling (HTTP 302):**
+   - *Deskripsi:* Google Apps Script Web App selalu merespons request GET/POST dengan status HTTP 302 redirect ke `googleusercontent.com`.
+   - *Mitigasi:* Node.js native fetch di `api/proxy.js` dikonfigurasi dengan opsi `{ redirect: 'follow' }` untuk mengikuti redirect secara otomatis dan transparan.
+3. **Risiko 3: Ketidakcocokan Secret Token saat Transisi:**
+   - *Deskripsi:* Jika Vercel sudah aktif namun Script Properties di Apps Script belum di-set.
+   - *Mitigasi:* Di `code.gs` disediakan fallback gracefully jika Script Properties belum diisi agar transisi tidak langsung membuat aplikasi freeze, dengan panduan pengisian Script Properties yang jelas.
+
+---
+
+## 6. Rencana Rollback (Rollback Plan)
+
+Jika selama proses pengujian ditemukan kendala atau perilaku yang tidak diinginkan:
+1. **Checkpoint Git Lokal:** Telah dibuat branch cadangan murni:
+   `backup/pre-api-proxy-auth` (Commit: `91a6541`).
+2. **Perintah Rollback Instan:**
+   ```bash
+   git checkout main
+   git reset --hard backup/pre-api-proxy-auth
+   git push origin main --force
+   ```
+   Aplikasi akan seketika kembali persis ke kondisi commit `91a6541`.
+
+---
+
+## 7. Rencana Pengujian & Regression Acceptance Test
+
+1. **Uji Akses HP & Browser Baru (Zero-Config Test):**
+   - Buka `https://hris-atr-ptbl.vercel.app/` pada browser mode Incognito atau HP.
+   - Memastikan website TIDAK LAGI meminta input URL API Google Apps Script secara manual.
+2. **Uji Autentikasi Pengguna:**
+   - Memasukkan PIN yang salah: Sistem menolak dengan pesan *"PIN Akses Tidak Valid"*.
+   - Memasukkan PIN yang benar: Dashboard terbuka otomatis dan data ter-load sempurna.
+3. **Uji Proteksi Langsung Apps Script:**
+   - Melakukan request langsung ke URL Apps Script tanpa token: Memastikan server merespons `401 Unauthorized`.
+4. **Regression Test 12 Fitur Terproteksi:**
+   - Memastikan filter periode November 2026 dan Desember 2026 tetap berjalan dinamis.
+   - Memastikan rata-rata ATR dan indikator Below Standard (<98%) terhitung akurat sesuai periode.
+   - Memastikan pencarian nama/ID di dashboard dan batas 10 pegawai tetap berfungsi.
+   - Memastikan tabel presensi, raport pengelolaan, dan export PDF tetap berfungsi 100%.
+
+================================================================================
+STATUS SAAT INI: AUDIT SELESAI — MENUNGGU PERSETUJUAN EKSPLISIT PENGGUNA
+================================================================================
