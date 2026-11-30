@@ -27,20 +27,298 @@ var COL_KARYAWAN = {
 };
 
 var COL_ABSENSI = {
-  KARYAWAN_ID: 0,       // Kolom A: ID karyawan
-  NAMA: 1,              // Kolom B: Nama Karyawan
-  JABATAN: 2,           // Kolom C: Nama Jabatan (Sesuai Spreadsheet Fisik Pengguna)
-  DEPARTEMEN: 3,        // Kolom D: Nama Departemen (Sesuai Spreadsheet Fisik Pengguna)
-  PERIODE: 4,           // Kolom E: PeriodeBulan (contoh: 11-26)
-  HARI_KERJA: 5,        // Kolom F: TotalHariKerja
-  HADIR: 6,             // Kolom G: JumlahHadir
-  SAKIT: 7,             // Kolom H: JumlahSakit
-  IZIN: 8,              // Kolom I: JumlahIzin
-  ALPA: 9,              // Kolom J: JumlahAlpa
-  RATIO: 10,            // Kolom K: AttendanceRatio (contoh: 96%)
-  STATUS_RASIO: 11,     // Kolom L: StatusRasio (Below Standard / Within Standard)
-  CATATAN: 12           // Kolom M: CatatanHRD
+  NO: 0,                // Kolom A: NO
+  KARYAWAN_ID: 1,       // Kolom B: ID karyawan
+  NAMA: 2,              // Kolom C: Nama Karyawan
+  JABATAN: 3,           // Kolom D: Nama Jabatan
+  DEPARTEMEN: 4,        // Kolom E: Nama Departemen
+  PERIODE: 5,           // Kolom F: PeriodeBulan
+  HARI_KERJA: 6,        // Kolom G: TotalHariKerja
+  HADIR: 7,             // Kolom H: JumlahHadir
+  OFF: 8,               // Kolom I: JumlahOFF
+  CUTI: 9,              // Kolom J: JumlahCuti
+  SAKIT: 10,            // Kolom K: JumlahSakit
+  IZIN: 11,             // Kolom L: JumlahIzin
+  ALPA: 12,             // Kolom M: JumlahAlpa
+  RATIO: 13,            // Kolom N: AttendanceRatio
+  STATUS_RASIO: 14,     // Kolom O: StatusRasio
+  CATATAN: 15           // Kolom P: CatatanHRD (jika ada)
 };
+
+var INDO_MONTHS = [
+  "Januari", "Februari", "Maret", "April", "Mei", "Juni",
+  "Juli", "Agustus", "September", "Oktober", "November", "Desember"
+];
+
+/**
+ * Auto-Discovery Posisi Kolom Berdasarkan Header Row (Header-Based Mapping)
+ * Melindungi dari pergeseran atau penambahan kolom di Google Sheets
+ */
+function getHeaderMapLogAbsensi(headerRow) {
+  var map = {
+    no: 0,
+    karyawanId: 1,
+    nama: 2,
+    jabatan: 3,
+    departemen: 4,
+    periode: 5,
+    hariKerja: 6,
+    hadir: 7,
+    off: 8,
+    cuti: 9,
+    sakit: 10,
+    izin: 11,
+    alpa: 12,
+    ratio: 13,
+    statusRasio: 14,
+    catatan: 15
+  };
+
+  if (!headerRow || !headerRow.length) return map;
+
+  for (var col = 0; col < headerRow.length; col++) {
+    var raw = (headerRow[col] || "").toString().toLowerCase().trim();
+    var clean = raw.replace(/[^a-z0-9]/g, '');
+
+    if (clean === "no" || clean === "nomor") {
+      map.no = col;
+    } else if (clean === "idkaryawan" || clean === "karyawanid" || (clean.indexOf("id") >= 0 && clean.indexOf("karyawan") >= 0)) {
+      map.karyawanId = col;
+    } else if (clean === "namakaryawan" || clean === "namalengkap" || clean === "nama") {
+      map.nama = col;
+    } else if (clean === "namajabatan" || clean === "jabatan") {
+      map.jabatan = col;
+    } else if (clean === "namadepartemen" || clean === "departemen" || clean === "dept") {
+      map.departemen = col;
+    } else if (clean === "periodebulan" || clean === "periode" || clean === "bulan") {
+      map.periode = col;
+    } else if (clean === "totalharikerja" || clean === "harikerja" || clean === "hk") {
+      map.hariKerja = col;
+    } else if (clean === "jumlahhadir" || clean === "hadir") {
+      map.hadir = col;
+    } else if (clean === "jumlahoff" || clean === "off") {
+      map.off = col;
+    } else if (clean === "jumlahcuti" || clean === "cuti") {
+      map.cuti = col;
+    } else if (clean === "jumlahsakit" || clean === "sakit") {
+      map.sakit = col;
+    } else if (clean === "jumlahizin" || clean === "izin") {
+      map.izin = col;
+    } else if (clean === "jumlahalpa" || clean === "alpa") {
+      map.alpa = col;
+    } else if (clean === "attendanceratio" || clean === "ratio" || clean === "rasio" || clean === "atr") {
+      map.ratio = col;
+    } else if (clean === "statusrasio" || clean === "status") {
+      map.statusRasio = col;
+    } else if (clean === "catatanhrd" || clean === "catatan") {
+      map.catatan = col;
+    }
+  }
+
+  return map;
+}
+
+/**
+ * Auto-Discovery Posisi Kolom Berdasarkan Header Row Sheet DataKaryawan
+ * Mendukung variasi penamaan header seperti "ID karyawan" vs "KaryawanID", "Nama Karyawan" vs "NamaLengkap", dsb.
+ */
+function getHeaderMapDataKaryawan(headerRow) {
+  var map = {
+    id: 0,
+    nama: 1,
+    jabatan: 2,
+    departemen: 3,
+    email: 4,
+    telepon: 5,
+    status: 6,
+    tanggalBergabung: 7,
+    masaKerja: 8
+  };
+
+  if (!headerRow || !headerRow.length) return map;
+
+  for (var col = 0; col < headerRow.length; col++) {
+    var raw = (headerRow[col] || "").toString().toLowerCase().trim();
+    var clean = raw.replace(/[^a-z0-9]/g, '');
+
+    if (clean === "idkaryawan" || clean === "karyawanid" || (clean.indexOf("id") >= 0 && clean.indexOf("karyawan") >= 0)) {
+      map.id = col;
+    } else if (clean === "namalengkap" || clean === "namakaryawan" || clean === "nama") {
+      map.nama = col;
+    } else if (clean === "namajabatan" || clean === "jabatan") {
+      map.jabatan = col;
+    } else if (clean === "namadepartemen" || clean === "departemen" || clean === "dept") {
+      map.departemen = col;
+    } else if (clean === "email") {
+      map.email = col;
+    } else if (clean === "notelepon" || clean === "telepon" || clean === "hp" || clean === "kontak" || clean === "nohp") {
+      map.telepon = col;
+    } else if (clean === "statuskaryawan" || clean === "status") {
+      map.status = col;
+    } else if (clean === "tanggalbergabung" || clean === "tglgabung" || clean === "joindate" || clean === "tglmasuk") {
+      map.tanggalBergabung = col;
+    } else if (clean === "masakerja" || clean === "masa") {
+      map.masaKerja = col;
+    }
+  }
+
+  return map;
+}
+
+/**
+ * Normalisasi Format Periode Apapun ke Internal Key "YYYY-MM" & Label Bahasa Indonesia
+ * Mendukung format: "November-26", "Desember-26", "11-26", "12-26", "November 2026", Date Object
+ * Timezone: Asia/Jakarta
+ */
+function normalizePeriod(rawVal) {
+  if (rawVal === undefined || rawVal === null) return null;
+
+  var str = rawVal.toString().trim();
+  if (!str) return null;
+
+  var year = 0;
+  var month = 0; // 1-12
+
+  // 1. Cek jika rawVal adalah Date object
+  if (Object.prototype.toString.call(rawVal) === '[object Date]' && !isNaN(rawVal.getTime())) {
+    var dateStr = Utilities.formatDate(rawVal, 'Asia/Jakarta', 'yyyy-MM');
+    var parts = dateStr.split('-');
+    year = parseInt(parts[0], 10);
+    month = parseInt(parts[1], 10);
+  } else {
+    // 2. Format YYYY-MM (misal: "2026-11")
+    var mIso = str.match(/^(\d{4})[-/.](\d{1,2})$/);
+    if (mIso) {
+      year = parseInt(mIso[1], 10);
+      month = parseInt(mIso[2], 10);
+    }
+
+    // 3. Format MM-YY atau MM-YYYY (misal: "11-26", "11/26", "11-2026")
+    if (!year) {
+      var mMmYy = str.match(/^(\d{1,2})[-/.](\d{2,4})$/);
+      if (mMmYy) {
+        var p1 = parseInt(mMmYy[1], 10);
+        var p2 = parseInt(mMmYy[2], 10);
+        if (p1 >= 1 && p1 <= 12) {
+          month = p1;
+          year = p2 < 100 ? (2000 + p2) : p2;
+        }
+      }
+    }
+
+    // 4. Format NamaBulan-YY / NamaBulan YYYY (misal: "November-26", "Desember 2026", "Nov-26", "Dec-26")
+    if (!year) {
+      var monthMap = {
+        "jan": 1, "januari": 1, "january": 1,
+        "feb": 2, "februari": 2, "february": 2,
+        "mar": 3, "maret": 3, "march": 3,
+        "apr": 4, "april": 4,
+        "mei": 5, "may": 5,
+        "jun": 6, "juni": 6, "june": 6,
+        "jul": 7, "juli": 7, "july": 7,
+        "agu": 8, "agt": 8, "agustus": 8, "aug": 8, "august": 8,
+        "sep": 9, "sept": 9, "september": 9,
+        "okt": 10, "oct": 10, "oktober": 10, "october": 10,
+        "nov": 11, "november": 11,
+        "des": 12, "dec": 12, "desember": 12, "december": 12
+      };
+
+      var partsTxt = str.toLowerCase().replace(/[^a-z0-9]/g, ' ').split(/\s+/);
+      var foundMonth = 0;
+      var foundYear = 0;
+
+      for (var pi = 0; pi < partsTxt.length; pi++) {
+        var word = partsTxt[pi];
+        if (monthMap[word]) {
+          foundMonth = monthMap[word];
+        } else if (/^\d{2,4}$/.test(word)) {
+          var yNum = parseInt(word, 10);
+          foundYear = yNum < 100 ? (2000 + yNum) : yNum;
+        }
+      }
+
+      if (foundMonth && foundYear) {
+        month = foundMonth;
+        year = foundYear;
+      }
+    }
+  }
+
+  // Fallback jika tidak ter-parse
+  if (!year || !month || month < 1 || month > 12) {
+    return {
+      key: str,
+      label: str,
+      raw: str,
+      year: 0,
+      month: 0
+    };
+  }
+
+  var monthPad = (month < 10 ? "0" : "") + month;
+  var key = year + "-" + monthPad;
+  var label = INDO_MONTHS[month - 1] + " " + year;
+
+  return {
+    key: key,
+    label: label,
+    raw: str,
+    year: year,
+    month: month
+  };
+}
+
+/**
+ * Menentukan Periode Payroll Berjalan Berdasarkan Siklus Cutoff 21st PTBL
+ * Timezone: Asia/Jakarta
+ */
+function getCurrentRunningPayrollPeriodKey() {
+  try {
+    var now = new Date();
+    var jakartaDateStr = Utilities.formatDate(now, 'Asia/Jakarta', 'yyyy-MM-dd');
+    var parts = jakartaDateStr.split('-');
+    var y = parseInt(parts[0], 10);
+    var m = parseInt(parts[1], 10);
+    var d = parseInt(parts[2], 10);
+
+    // Jika tanggal >= 21, masuk siklus payroll bulan berikutnya
+    // Misal: 30 Nov 2026 (d=30, m=11) -> Payroll Desember 2026 (m=12)
+    if (d >= 21) {
+      m++;
+      if (m > 12) {
+        m = 1;
+        y++;
+      }
+    }
+
+    var mPad = (m < 10 ? "0" : "") + m;
+    return y + "-" + mPad;
+  } catch (e) {
+    return "2026-12";
+  }
+}
+
+/**
+ * Parsing Nilai Numerik Asli Attendance Ratio dari Kolom N
+ * Menangani string persentase ("96%"), desimal ("0.96"), float ("96.5"), atau nilai kosong
+ */
+function parseNumericRatio(rawRatio) {
+  if (rawRatio === undefined || rawRatio === null) return null;
+  var str = rawRatio.toString().trim();
+  if (str === "" || str === "-" || str === "N/A") return null;
+
+  var hasPercent = str.indexOf("%") >= 0;
+  var cleanStr = str.replace(/%/g, '').replace(/,/g, '.').trim();
+  var num = parseFloat(cleanStr);
+  if (isNaN(num)) return null;
+
+  // Jika nilai raw berupa desimal 0.96 di spreadsheet tanpa %
+  if (!hasPercent && num <= 1.0 && num > 0) {
+    num = num * 100;
+  }
+
+  return Math.round(num * 100) / 100;
+}
 
 var COL_RAPORT = {
   KARYAWAN_ID: 0,       // Kolom A: KaryawanID
@@ -254,30 +532,34 @@ function invalidateDataCache() {
  */
 
 /**
- * Membaca sheet DataKaryawan secara batch
+ * Membaca sheet DataKaryawan secara batch dengan Dynamic Header-Based Mapping
  */
 function readDataKaryawanBatch(ss) {
   var sheet = ss.getSheetByName("DataKaryawan");
   if (!sheet) return [];
   var lastRow = sheet.getLastRow();
+  var lastCol = sheet.getLastColumn();
   if (lastRow <= 1) return [];
 
-  var values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
+  var headerRow = sheet.getRange(1, 1, 1, Math.max(lastCol, 9)).getDisplayValues()[0];
+  var hMap = getHeaderMapDataKaryawan(headerRow);
+
+  var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
   var list = [];
   for (var i = 0; i < values.length; i++) {
     var row = values[i];
-    var id = row[COL_KARYAWAN.ID];
-    if (id) {
+    var id = (row[hMap.id] || "").toString().trim();
+    if (id && id.toLowerCase() !== "karyawanid" && id.toLowerCase() !== "id karyawan" && id.toLowerCase() !== "no") {
       list.push({
         id: id,
-        nama: row[COL_KARYAWAN.NAMA] || "",
-        jabatan: row[COL_KARYAWAN.JABATAN] || "",
-        departemen: row[COL_KARYAWAN.DEPARTEMEN] || "",
-        email: row[COL_KARYAWAN.EMAIL] || "",
-        telepon: row[COL_KARYAWAN.TELEPON] || "",
-        status: row[COL_KARYAWAN.STATUS] || "Tetap",
-        tanggalBergabung: row[COL_KARYAWAN.TANGGAL_BERGABUNG] || "",
-        masaKerja: row[COL_KARYAWAN.MASA_KERJA] || ""
+        nama: row[hMap.nama] || "",
+        jabatan: row[hMap.jabatan] || "",
+        departemen: row[hMap.departemen] || "",
+        email: row[hMap.email] || "",
+        telepon: row[hMap.telepon] || "",
+        status: row[hMap.status] || "Tetap",
+        tanggalBergabung: row[hMap.tanggalBergabung] || "",
+        masaKerja: row[hMap.masaKerja] || ""
       });
     }
   }
@@ -285,57 +567,109 @@ function readDataKaryawanBatch(ss) {
 }
 
 /**
- * Membaca sheet LogAbsensi secara batch
+ * Membaca sheet LogAbsensi secara batch dengan Dynamic Header-Based Mapping & Normalisasi Periode
  */
 function readLogAbsensiBatch(ss) {
   var sheet = ss.getSheetByName("LogAbsensi");
-  if (!sheet) return { list: [], periods: [] };
+  if (!sheet) return { list: [], periods: [], duplicates: [] };
   var lastRow = sheet.getLastRow();
-  if (lastRow <= 1) return { list: [], periods: [] };
+  var lastCol = sheet.getLastColumn();
+  if (lastRow <= 1) return { list: [], periods: [], duplicates: [] };
 
-  var values = sheet.getRange(2, 1, lastRow - 1, sheet.getLastColumn()).getDisplayValues();
+  // 1. Dapatkan pemetaan kolom dinamis berdasarkan Header Row (Baris 1)
+  var headerRow = sheet.getRange(1, 1, 1, Math.max(lastCol, 15)).getDisplayValues()[0];
+  var hMap = getHeaderMapLogAbsensi(headerRow);
+
+  // 2. Baca seluruh baris data (mulai baris 2)
+  var values = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
   var list = [];
-  var periods = [];
   var periodMap = {};
+  var periods = [];
+  var seenKeys = {}; // kId + "_" + periodKey
+  var duplicates = [];
 
   for (var j = 0; j < values.length; j++) {
     var rA = values[j];
-    var kId = rA[COL_ABSENSI.KARYAWAN_ID];
-    if (kId) {
-      var rawRatio = rA[COL_ABSENSI.RATIO] ? rA[COL_ABSENSI.RATIO].toString().replace('%', '').trim() : "0";
-      var ratioVal = parseFloat(rawRatio) || 0;
+    var kId = (rA[hMap.karyawanId] || "").toString().trim();
 
-      var rawStatus = rA[COL_ABSENSI.STATUS_RASIO] || "";
-      var isBelow = rawStatus.toLowerCase().indexOf("below") >= 0 || ratioVal < 98.0;
-      var statusFinal = isBelow ? "Below Standard" : "Within Standard";
+    // Lewati baris kosong atau baris header yang terulang
+    if (!kId) continue;
+    var kIdLower = kId.toLowerCase();
+    if (kIdLower === "id karyawan" || kIdLower === "karyawanid" || kIdLower === "no" || kIdLower === "total") continue;
 
-      var periodeVal = rA[COL_ABSENSI.PERIODE] || "";
-      if (periodeVal && !periodMap[periodeVal]) {
-        periodMap[periodeVal] = true;
-        periods.push(periodeVal);
-      }
+    var rawPeriode = (rA[hMap.periode] || "").toString().trim();
+    if (!rawPeriode) continue;
 
-      list.push({
-        id: kId + "_" + periodeVal,
+    var normP = normalizePeriod(rawPeriode);
+    if (!normP) continue;
+
+    var periodKey = normP.key;
+    var uniqueRowKey = kId + "_" + periodKey;
+
+    // Deteksi duplikasi ID dalam satu periode yang sama
+    if (seenKeys[uniqueRowKey]) {
+      duplicates.push({
         karyawanId: kId,
-        nama: rA[COL_ABSENSI.NAMA] || "",
-        jabatan: rA[COL_ABSENSI.JABATAN] || "",
-        departemen: rA[COL_ABSENSI.DEPARTEMEN] || "",
-        periode: periodeVal,
-        hariKerja: parseInt(rA[COL_ABSENSI.HARI_KERJA], 10) || 0,
-        hadir: parseInt(rA[COL_ABSENSI.HADIR], 10) || 0,
-        sakit: parseInt(rA[COL_ABSENSI.SAKIT], 10) || 0,
-        izin: parseInt(rA[COL_ABSENSI.IZIN], 10) || 0,
-        alpa: parseInt(rA[COL_ABSENSI.ALPA], 10) || 0,
-        ratio: ratioVal,
-        statusRasio: statusFinal,
-        catatan: rA[COL_ABSENSI.CATATAN] || "",
+        periode: periodKey,
         rowIndex: j + 2
       });
+      continue; // Cegah double counting dalam satu periode
     }
+    seenKeys[uniqueRowKey] = true;
+
+    // Registrasi periode unik
+    if (!periodMap[periodKey]) {
+      periodMap[periodKey] = normP;
+      periods.push(normP);
+    }
+
+    // Parsing Attendance Ratio dari Kolom N
+    var rawRatio = rA[hMap.ratio];
+    var ratioVal = parseNumericRatio(rawRatio);
+
+    // Evaluasi Status Rasio (Standar Perusahaan: >=98% Within Standard, <98% Below Standard)
+    var rawStatus = (rA[hMap.statusRasio] || "").toString().trim();
+    var isBelow = false;
+    var statusFinal = "";
+
+    if (ratioVal !== null) {
+      isBelow = ratioVal < 98.0;
+      statusFinal = isBelow ? "Below Standard" : "Within Standard";
+    } else {
+      isBelow = rawStatus.toLowerCase().indexOf("below") >= 0;
+      statusFinal = isBelow ? "Below Standard" : (rawStatus || "No Data");
+    }
+
+    list.push({
+      id: uniqueRowKey,
+      karyawanId: kId,
+      nama: rA[hMap.nama] || "",
+      jabatan: rA[hMap.jabatan] || "",
+      departemen: rA[hMap.departemen] || "",
+      periode: periodKey,             // Standard Key: YYYY-MM
+      periodeKey: periodKey,
+      periodeLabel: normP.label,       // Indonesian Label: "November 2026"
+      rawPeriode: rawPeriode,          // Original Sheet Value
+      hariKerja: parseInt(rA[hMap.hariKerja], 10) || 0,
+      hadir: parseInt(rA[hMap.hadir], 10) || 0,
+      off: parseInt(rA[hMap.off], 10) || 0,
+      cuti: parseInt(rA[hMap.cuti], 10) || 0,
+      sakit: parseInt(rA[hMap.sakit], 10) || 0,
+      izin: parseInt(rA[hMap.izin], 10) || 0,
+      alpa: parseInt(rA[hMap.alpa], 10) || 0,
+      ratio: ratioVal,                 // Float murni atau null
+      statusRasio: statusFinal,
+      catatan: rA[hMap.catatan] || "",
+      rowIndex: j + 2
+    });
   }
 
-  return { list: list, periods: periods };
+  // Urutkan daftar periode secara kronologis (Terbaru di atas)
+  periods.sort(function(a, b) {
+    return b.key.localeCompare(a.key);
+  });
+
+  return { list: list, periods: periods, duplicates: duplicates };
 }
 
 /**
@@ -382,7 +716,7 @@ function readRaportBatch(ss) {
 
 /**
  * API: Ambil Data Khusus Dashboard (Ringan, Cepat, Minimal Round-Trip)
- * Hanya memuat ringkasan, list Below Standard (<98%), rekap departemen, list periode,
+ * Hanya memuat ringkasan, list Below Standard (<98%), rekap departemen, list periode dinamis,
  * dan employee lookup list untuk dropdown.
  */
 function getDashboardData(targetPeriode, bypassCache) {
@@ -397,7 +731,7 @@ function getDashboardData(targetPeriode, bypassCache) {
   try {
     var ss = getSpreadsheet();
 
-    // 1. Baca Master DataKaryawan terlebih dahulu (Relasi Utama KaryawanID -> Departemen/Jabatan/Nama)
+    // 1. Baca Master DataKaryawan (Total Pegawai Riil 400+ & Normalisasi Dept/Jabatan)
     var sheetK = ss.getSheetByName("DataKaryawan");
     var totalKaryawan = 0;
     var karyawanLookup = [];
@@ -406,15 +740,18 @@ function getDashboardData(targetPeriode, bypassCache) {
 
     if (sheetK) {
       var lastRowK = sheetK.getLastRow();
+      var lastColK = sheetK.getLastColumn();
       if (lastRowK > 1) {
-        var valsK = sheetK.getRange(2, 1, lastRowK - 1, Math.max(COL_KARYAWAN.DEPARTEMEN + 1, 4)).getDisplayValues();
-        totalKaryawan = valsK.length;
+        var headerRowK = sheetK.getRange(1, 1, 1, Math.max(lastColK, 5)).getDisplayValues()[0];
+        var hMapK = getHeaderMapDataKaryawan(headerRowK);
+        var valsK = sheetK.getRange(2, 1, lastRowK - 1, lastColK).getDisplayValues();
         for (var k = 0; k < valsK.length; k++) {
-          var idK = valsK[k][COL_KARYAWAN.ID];
-          if (idK) {
-            var namaK = valsK[k][COL_KARYAWAN.NAMA] || "";
-            var jabK = valsK[k][COL_KARYAWAN.JABATAN] || "";
-            var deptK = valsK[k][COL_KARYAWAN.DEPARTEMEN] || "Umum";
+          var idK = (valsK[k][hMapK.id] || "").toString().trim();
+          if (idK && idK.toLowerCase() !== "karyawanid" && idK.toLowerCase() !== "id karyawan" && idK.toLowerCase() !== "no") {
+            totalKaryawan++;
+            var namaK = valsK[k][hMapK.nama] || "";
+            var jabK = valsK[k][hMapK.jabatan] || "";
+            var deptK = valsK[k][hMapK.departemen] || "Umum";
 
             deptEmployeeCount[deptK] = (deptEmployeeCount[deptK] || 0) + 1;
             var empObj = {
@@ -430,23 +767,65 @@ function getDashboardData(targetPeriode, bypassCache) {
       }
     }
 
-    // 2. Batch read LogAbsensi
+    // 2. Batch read LogAbsensi dengan pemetaan dinamis & deduplikasi
     var absensiResult = readLogAbsensiBatch(ss);
     var allAbsensi = absensiResult.list;
-    var periods = absensiResult.periods;
-    var defaultPeriode = targetPeriode || (periods.length > 0 ? periods[0] : "11-26");
+    var periods = absensiResult.periods; // Array of { key, label, raw, year, month }
 
-    // Filter absensi periode terpilih
+    // 3. Tentukan Periode Terpilih / Default
+    var defaultPeriodeKey = "";
+    var defaultPeriodeObj = null;
+
+    if (targetPeriode) {
+      for (var pIdx = 0; pIdx < periods.length; pIdx++) {
+        var pItem = periods[pIdx];
+        if (pItem.key === targetPeriode || pItem.label === targetPeriode || pItem.raw === targetPeriode) {
+          defaultPeriodeKey = pItem.key;
+          defaultPeriodeObj = pItem;
+          break;
+        }
+      }
+      if (!defaultPeriodeKey) {
+        var normTarget = normalizePeriod(targetPeriode);
+        if (normTarget) defaultPeriodeKey = normTarget.key;
+        else defaultPeriodeKey = targetPeriode;
+      }
+    }
+
+    // Jika belum ada targetPeriode, utamakan periode payroll berjalan (cut-off 21st)
+    if (!defaultPeriodeKey) {
+      var runningPayrollKey = getCurrentRunningPayrollPeriodKey(); // Misal "2026-12"
+      for (var rIdx = 0; rIdx < periods.length; rIdx++) {
+        if (periods[rIdx].key === runningPayrollKey) {
+          defaultPeriodeKey = periods[rIdx].key;
+          defaultPeriodeObj = periods[rIdx];
+          break;
+        }
+      }
+    }
+
+    // Jika masih belum ada, gunakan periode paling mutakhir yang tersedia
+    if (!defaultPeriodeKey && periods.length > 0) {
+      defaultPeriodeKey = periods[0].key;
+      defaultPeriodeObj = periods[0];
+    }
+
+    // 4. Filter absensi untuk periode terpilih
     var filteredAbsensi = [];
     var totalRasio = 0;
+    var validRatioCount = 0;
     var countKritis = 0;
     var belowStandard = [];
     var deptStats = {};
 
     for (var i = 0; i < allAbsensi.length; i++) {
       var a = allAbsensi[i];
-      if (a.periode === defaultPeriode) {
-        // Relasi Utama via KaryawanID (Normalisasi Data agar 100% Selaras)
+      var isMatch = (a.periodeKey === defaultPeriodeKey) ||
+                    (a.rawPeriode === defaultPeriodeKey) ||
+                    (defaultPeriodeObj && (a.periodeKey === defaultPeriodeObj.key || a.rawPeriode === defaultPeriodeObj.raw));
+
+      if (isMatch) {
+        // Normalisasi data dengan master DataKaryawan via KaryawanID
         var emp = employeeMap[a.karyawanId];
         var d = (emp && emp.departemen) ? emp.departemen : (a.departemen || "Umum");
         var j = (emp && emp.jabatan) ? emp.jabatan : (a.jabatan || "");
@@ -457,36 +836,48 @@ function getDashboardData(targetPeriode, bypassCache) {
         if (!a.nama) a.nama = n;
 
         filteredAbsensi.push(a);
-        totalRasio += a.ratio;
 
-        var isBelow = a.statusRasio === "Below Standard" || a.ratio < 98.0;
-        if (isBelow) {
+        if (typeof a.ratio === 'number') {
+          totalRasio += a.ratio;
+          validRatioCount++;
+
+          if (a.ratio < 98.0 || a.statusRasio === "Below Standard") {
+            countKritis++;
+            belowStandard.push(a);
+          }
+        } else if (a.statusRasio === "Below Standard") {
           countKritis++;
           belowStandard.push(a);
         }
 
-        // Akumulasi statistik kehadiran murni berdasarkan Nama Departemen
+        // Akumulasi statistik kehadiran berdasarkan Nama Departemen
         if (!deptStats[d]) {
-          deptStats[d] = { name: d, totalHadir: 0, totalRatio: 0, logCount: 0 };
+          deptStats[d] = { name: d, totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0 };
         }
         deptStats[d].totalHadir += a.hadir;
-        deptStats[d].totalRatio += a.ratio;
         deptStats[d].logCount++;
+        if (typeof a.ratio === 'number') {
+          deptStats[d].totalRatio += a.ratio;
+          deptStats[d].validRatioCount++;
+        }
       }
     }
 
-    // Urutkan belowStandard dari yang paling kritis (Attendance Ratio terendah) ke atas
+    // Urutkan belowStandard dari Attendance Ratio terendah
     belowStandard.sort(function(x, y) {
-      return x.ratio - y.ratio;
+      var rx = typeof x.ratio === 'number' ? x.ratio : 999;
+      var ry = typeof y.ratio === 'number' ? y.ratio : 999;
+      return rx - ry;
     });
 
-    var avgRatio = filteredAbsensi.length > 0 ? (totalRasio / filteredAbsensi.length).toFixed(1) : "0";
+    var hasAttendanceData = filteredAbsensi.length > 0;
+    var avgRatio = validRatioCount > 0 ? (totalRasio / validRatioCount).toFixed(1) : "0.0";
 
     // Hitung jumlah dokumen Raport
     var sheetR = ss.getSheetByName("RaportKaryawan");
     var totalRaport = (sheetR && sheetR.getLastRow() > 1) ? (sheetR.getLastRow() - 1) : 0;
 
-    // Susun Ringkasan Kehadiran Departemen
+    // Susun Ringkasan Departemen
     var deptSummary = [];
     var deptNames = Object.keys(deptEmployeeCount);
     for (var dn in deptStats) {
@@ -496,14 +887,14 @@ function getDashboardData(targetPeriode, bypassCache) {
 
     for (var m = 0; m < deptNames.length; m++) {
       var dName = deptNames[m];
-      var info = deptStats[dName] || { totalHadir: 0, totalRatio: 0, logCount: 0 };
-      var avgD = info.logCount > 0 ? (info.totalRatio / info.logCount).toFixed(1) : "0.0";
+      var info = deptStats[dName] || { totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0 };
+      var avgD = info.validRatioCount > 0 ? (info.totalRatio / info.validRatioCount).toFixed(1) : "0.0";
       deptSummary.push({
         name: dName,
         count: deptEmployeeCount[dName] || 0,
         avgHadir: info.logCount > 0 ? Math.round(info.totalHadir / info.logCount) : 0,
         avgRatio: avgD,
-        isUnder: parseFloat(avgD) < 98.0
+        isUnder: parseFloat(avgD) < 98.0 && info.logCount > 0
       });
     }
 
@@ -512,13 +903,17 @@ function getDashboardData(targetPeriode, bypassCache) {
         totalKaryawan: totalKaryawan,
         avgRatio: avgRatio,
         countKritis: countKritis,
-        totalRaport: totalRaport
+        totalRaport: totalRaport,
+        hasAttendanceData: hasAttendanceData,
+        validLogCount: filteredAbsensi.length
       },
       belowStandard: belowStandard,
       deptSummary: deptSummary,
-      periods: periods.length > 0 ? periods : ["11-26"],
-      defaultPeriode: defaultPeriode,
+      periods: periods,
+      defaultPeriode: defaultPeriodeKey,
+      defaultPeriodeLabel: defaultPeriodeObj ? defaultPeriodeObj.label : defaultPeriodeKey,
       karyawanLookup: karyawanLookup,
+      duplicateWarnings: absensiResult.duplicates || [],
       serverTime: Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd HH:mm:ss')
     };
 
@@ -563,7 +958,11 @@ function getAbsensiData(periode, bypassCache) {
     }
 
     if (periode) {
-      list = list.filter(function(a) { return a.periode === periode; });
+      var normP = normalizePeriod(periode);
+      var targetKey = normP ? normP.key : periode;
+      list = list.filter(function(a) { 
+        return a.periodeKey === targetKey || a.periode === targetKey || a.rawPeriode === periode || a.periodeLabel === periode; 
+      });
     }
 
     setCachedPayload(cacheKey, list, CACHE_TTL_SECONDS);
@@ -688,16 +1087,19 @@ function saveKaryawan(payload) {
     var sheet = ss.getSheetByName("DataKaryawan");
     if (!sheet) throw new Error("Sheet DataKaryawan tidak ditemukan.");
 
+    var lastRow = sheet.getLastRow();
+    var lastCol = Math.max(sheet.getLastColumn(), 9);
+    var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+    var hMap = getHeaderMapDataKaryawan(headerRow);
+
     var targetId = payload.id && payload.id.trim() !== "" ? payload.id.trim() : payload.karyawanId;
     if (!targetId) {
       targetId = "260" + Math.floor(10000000 + Math.random() * 90000000);
     }
 
-    var lastRow = sheet.getLastRow();
     var rowIndexToUpdate = -1;
-
     if (lastRow > 1) {
-      var ids = sheet.getRange(2, COL_KARYAWAN.ID + 1, lastRow - 1, 1).getDisplayValues();
+      var ids = sheet.getRange(2, hMap.id + 1, lastRow - 1, 1).getDisplayValues();
       for (var i = 0; i < ids.length; i++) {
         if (ids[i][0] === targetId) {
           rowIndexToUpdate = i + 2;
@@ -706,17 +1108,17 @@ function saveKaryawan(payload) {
       }
     }
 
-    var rowValues = [
-      targetId,
-      payload.nama || "",
-      payload.jabatan || "",
-      payload.departemen || "",
-      payload.email || "",
-      payload.telepon || "",
-      payload.status || "Tetap",
-      payload.tanggalBergabung || "",
-      payload.masaKerja || ""
-    ];
+    var rowValues = new Array(lastCol);
+    for (var c = 0; c < lastCol; c++) rowValues[c] = "";
+    rowValues[hMap.id] = targetId;
+    rowValues[hMap.nama] = payload.nama || "";
+    rowValues[hMap.jabatan] = payload.jabatan || "";
+    rowValues[hMap.departemen] = payload.departemen || "";
+    rowValues[hMap.email] = payload.email || "";
+    rowValues[hMap.telepon] = payload.telepon || "";
+    rowValues[hMap.status] = payload.status || "Tetap";
+    rowValues[hMap.tanggalBergabung] = payload.tanggalBergabung || "";
+    rowValues[hMap.masaKerja] = payload.masaKerja || "";
 
     if (rowIndexToUpdate > 0) {
       sheet.getRange(rowIndexToUpdate, 1, 1, rowValues.length).setValues([rowValues]);
@@ -765,7 +1167,11 @@ function deleteKaryawan(karyawanId) {
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { success: false, message: "Data tidak ditemukan." };
 
-    var ids = sheet.getRange(2, COL_KARYAWAN.ID + 1, lastRow - 1, 1).getDisplayValues();
+    var lastCol = Math.max(sheet.getLastColumn(), 9);
+    var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+    var hMap = getHeaderMapDataKaryawan(headerRow);
+
+    var ids = sheet.getRange(2, hMap.id + 1, lastRow - 1, 1).getDisplayValues();
     for (var i = 0; i < ids.length; i++) {
       if (ids[i][0] === karyawanId) {
         sheet.deleteRow(i + 2);
@@ -794,8 +1200,14 @@ function saveAbsensi(payload) {
     var sheet = ss.getSheetByName("LogAbsensi");
     if (!sheet) throw new Error("Sheet LogAbsensi tidak ditemukan.");
 
+    var lastCol = Math.max(sheet.getLastColumn(), 15);
+    var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+    var hMap = getHeaderMapLogAbsensi(headerRow);
+
     var hariKerja = parseInt(payload.hariKerja, 10) || 0;
     var hadir = parseInt(payload.hadir, 10) || 0;
+    var off = parseInt(payload.off, 10) || 0;
+    var cuti = parseInt(payload.cuti, 10) || 0;
     var sakit = parseInt(payload.sakit, 10) || 0;
     var izin = parseInt(payload.izin, 10) || 0;
     var alpa = parseInt(payload.alpa, 10) || 0;
@@ -812,14 +1224,21 @@ function saveAbsensi(payload) {
 
     var targetKId = payload.karyawanId;
     var targetPeriode = payload.periode;
+    var normP = normalizePeriod(targetPeriode);
+    var targetKey = normP ? normP.key : targetPeriode;
 
     var lastRow = sheet.getLastRow();
     var rowIndexToUpdate = -1;
 
     if (lastRow > 1) {
-      var dataAll = sheet.getRange(2, 1, lastRow - 1, Math.max(COL_ABSENSI.PERIODE + 1, 5)).getDisplayValues();
+      var dataAll = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
       for (var i = 0; i < dataAll.length; i++) {
-        if (dataAll[i][COL_ABSENSI.KARYAWAN_ID] === targetKId && dataAll[i][COL_ABSENSI.PERIODE] === targetPeriode) {
+        var rowKId = (dataAll[i][hMap.karyawanId] || "").toString().trim();
+        var rowP = (dataAll[i][hMap.periode] || "").toString().trim();
+        var rowNorm = normalizePeriod(rowP);
+        var rowKey = rowNorm ? rowNorm.key : rowP;
+
+        if (rowKId === targetKId && (rowKey === targetKey || rowP === targetPeriode)) {
           rowIndexToUpdate = i + 2;
           break;
         }
@@ -834,33 +1253,43 @@ function saveAbsensi(payload) {
     if (!namaK) {
       var sheetK = ss.getSheetByName("DataKaryawan");
       if (sheetK && sheetK.getLastRow() > 1) {
-        var valsK = sheetK.getRange(2, 1, sheetK.getLastRow() - 1, 4).getDisplayValues();
+        var hMapK = getHeaderMapDataKaryawan(sheetK.getRange(1, 1, 1, Math.max(sheetK.getLastColumn(), 5)).getDisplayValues()[0]);
+        var valsK = sheetK.getRange(2, 1, sheetK.getLastRow() - 1, sheetK.getLastColumn()).getDisplayValues();
         for (var k = 0; k < valsK.length; k++) {
-          if (valsK[k][COL_KARYAWAN.ID] === targetKId) {
-            namaK = valsK[k][COL_KARYAWAN.NAMA];
-            jabK = valsK[k][COL_KARYAWAN.JABATAN];
-            deptK = valsK[k][COL_KARYAWAN.DEPARTEMEN];
+          if ((valsK[k][hMapK.id] || "").toString().trim() === targetKId) {
+            namaK = valsK[k][hMapK.nama];
+            jabK = valsK[k][hMapK.jabatan];
+            deptK = valsK[k][hMapK.departemen];
             break;
           }
         }
       }
     }
 
-    var rowValues = [
-      targetKId,
-      namaK,
-      jabK,      // Kolom C: Nama Jabatan (Sesuai Spreadsheet Fisik)
-      deptK,     // Kolom D: Nama Departemen (Sesuai Spreadsheet Fisik)
-      targetPeriode,
-      hariKerja,
-      hadir,
-      sakit,
-      izin,
-      alpa,
-      ratioString,
-      statusRasio,
-      payload.catatan || ""
-    ];
+    var numCols = Math.max(lastCol, 15);
+    var rowValues = new Array(numCols);
+    for (var c = 0; c < numCols; c++) {
+      rowValues[c] = "";
+    }
+
+    if (hMap.no !== undefined && hMap.no >= 0) {
+      rowValues[hMap.no] = rowIndexToUpdate > 0 ? (rowIndexToUpdate - 1) : lastRow;
+    }
+    rowValues[hMap.karyawanId] = targetKId;
+    rowValues[hMap.nama] = namaK;
+    rowValues[hMap.jabatan] = jabK;
+    rowValues[hMap.departemen] = deptK;
+    rowValues[hMap.periode] = targetPeriode;
+    rowValues[hMap.hariKerja] = hariKerja;
+    rowValues[hMap.hadir] = hadir;
+    if (hMap.off !== undefined && hMap.off >= 0) rowValues[hMap.off] = off;
+    if (hMap.cuti !== undefined && hMap.cuti >= 0) rowValues[hMap.cuti] = cuti;
+    rowValues[hMap.sakit] = sakit;
+    rowValues[hMap.izin] = izin;
+    rowValues[hMap.alpa] = alpa;
+    rowValues[hMap.ratio] = ratioString;
+    rowValues[hMap.statusRasio] = statusRasio;
+    if (hMap.catatan !== undefined && hMap.catatan >= 0) rowValues[hMap.catatan] = payload.catatan || "";
 
     if (rowIndexToUpdate > 0) {
       sheet.getRange(rowIndexToUpdate, 1, 1, rowValues.length).setValues([rowValues]);
@@ -874,9 +1303,9 @@ function saveAbsensi(payload) {
     return {
       success: true,
       message: "Data absensi berhasil disimpan! Rasio: " + ratioString + " (" + statusRasio + ")",
-      id: targetKId + "_" + targetPeriode,
+      id: targetKId + "_" + targetKey,
       data: {
-        id: targetKId + "_" + targetPeriode,
+        id: targetKId + "_" + targetKey,
         karyawanId: targetKId,
         nama: namaK,
         jabatan: jabK,
@@ -884,6 +1313,8 @@ function saveAbsensi(payload) {
         periode: targetPeriode,
         hariKerja: hariKerja,
         hadir: hadir,
+        off: off,
+        cuti: cuti,
         sakit: sakit,
         izin: izin,
         alpa: alpa,
@@ -912,9 +1343,21 @@ function deleteAbsensi(karyawanId, periode) {
     var lastRow = sheet.getLastRow();
     if (lastRow <= 1) return { success: false, message: "Data tidak ditemukan." };
 
-    var dataAll = sheet.getRange(2, 1, lastRow - 1, Math.max(COL_ABSENSI.PERIODE + 1, 5)).getDisplayValues();
+    var lastCol = Math.max(sheet.getLastColumn(), 15);
+    var headerRow = sheet.getRange(1, 1, 1, lastCol).getDisplayValues()[0];
+    var hMap = getHeaderMapLogAbsensi(headerRow);
+
+    var normTarget = periode ? normalizePeriod(periode) : null;
+    var targetKey = normTarget ? normTarget.key : periode;
+
+    var dataAll = sheet.getRange(2, 1, lastRow - 1, lastCol).getDisplayValues();
     for (var i = 0; i < dataAll.length; i++) {
-      if (dataAll[i][COL_ABSENSI.KARYAWAN_ID] === karyawanId && (!periode || dataAll[i][COL_ABSENSI.PERIODE] === periode)) {
+      var rowKId = (dataAll[i][hMap.karyawanId] || "").toString().trim();
+      var rowP = (dataAll[i][hMap.periode] || "").toString().trim();
+      var rowNorm = normalizePeriod(rowP);
+      var rowKey = rowNorm ? rowNorm.key : rowP;
+
+      if (rowKId === karyawanId && (!targetKey || rowKey === targetKey || rowP === periode)) {
         sheet.deleteRow(i + 2);
         SpreadsheetApp.flush();
         invalidateDataCache();
