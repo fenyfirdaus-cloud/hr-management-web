@@ -858,7 +858,8 @@ function getDashboardData(targetPeriode, bypassCache) {
             totalKaryawan++;
             var namaK = (hMapK.nama >= 0 && valsK[k][hMapK.nama]) ? valsK[k][hMapK.nama] : "";
             var jabK = (hMapK.jabatan >= 0 && valsK[k][hMapK.jabatan]) ? valsK[k][hMapK.jabatan] : "";
-            var deptK = (hMapK.departemen >= 0 && valsK[k][hMapK.departemen]) ? valsK[k][hMapK.departemen] : "Umum";
+            var rawDeptK = (hMapK.departemen >= 0 && valsK[k][hMapK.departemen]) ? valsK[k][hMapK.departemen].toString().trim() : "";
+            var deptK = (rawDeptK && rawDeptK !== "-" && rawDeptK !== "null" && rawDeptK !== "undefined") ? rawDeptK : "Umum";
 
             deptEmployeeCount[deptK] = (deptEmployeeCount[deptK] || 0) + 1;
             var empObj = {
@@ -934,7 +935,8 @@ function getDashboardData(targetPeriode, bypassCache) {
       if (isMatch) {
         // Normalisasi data dengan master DataKaryawan via KaryawanID
         var emp = employeeMap[a.karyawanId];
-        var d = (emp && emp.departemen) ? emp.departemen : (a.departemen || "Umum");
+        var rawD = (emp && emp.departemen) ? emp.departemen : (a.departemen || "");
+        var d = (rawD && rawD.toString().trim() && rawD.toString().trim() !== "-" && rawD.toString().trim() !== "null") ? rawD.toString().trim() : "Umum";
         var j = (emp && emp.jabatan) ? emp.jabatan : (a.jabatan || "");
         var n = (emp && emp.nama) ? emp.nama : (a.nama || "");
 
@@ -984,21 +986,36 @@ function getDashboardData(targetPeriode, bypassCache) {
     var sheetR = getSheetByNameRobust(ss, "RaportKaryawan");
     var totalRaport = (sheetR && sheetR.getLastRow() > 1) ? (sheetR.getLastRow() - 1) : 0;
 
-    // Susun Ringkasan Departemen
+    // Susun Ringkasan Departemen (Hanya departemen valid dengan jumlah pegawai > 0)
     var deptSummary = [];
-    var deptNames = Object.keys(deptEmployeeCount);
+    var deptNames = [];
+    for (var kName in deptEmployeeCount) {
+      var tK = kName ? kName.toString().trim() : "";
+      if (tK && tK !== "-" && tK !== "null" && tK !== "undefined" && (deptEmployeeCount[kName] || 0) > 0) {
+        if (deptNames.indexOf(tK) === -1) deptNames.push(tK);
+      }
+    }
     for (var dn in deptStats) {
-      if (deptNames.indexOf(dn) === -1) deptNames.push(dn);
+      var tDn = dn ? dn.toString().trim() : "";
+      if (tDn && tDn !== "-" && tDn !== "null" && tDn !== "undefined") {
+        var countInMaster = deptEmployeeCount[tDn] || 0;
+        if (countInMaster > 0 && deptNames.indexOf(tDn) === -1) {
+          deptNames.push(tDn);
+        }
+      }
     }
     deptNames.sort();
 
     for (var m = 0; m < deptNames.length; m++) {
       var dName = deptNames[m];
+      var empCount = deptEmployeeCount[dName] || 0;
+      if (empCount <= 0) continue; // Hilangkan baris departemen kosong atau jumlah 0 pegawai sesuai instruksi
+
       var info = deptStats[dName] || { totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0 };
       var avgD = info.validRatioCount > 0 ? (info.totalRatio / info.validRatioCount).toFixed(1) : "0.0";
       deptSummary.push({
         name: dName,
-        count: deptEmployeeCount[dName] || 0,
+        count: empCount,
         avgHadir: info.logCount > 0 ? Math.round(info.totalHadir / info.logCount) : 0,
         avgRatio: avgD,
         isUnder: parseFloat(avgD) < 98.0 && info.logCount > 0
@@ -1015,6 +1032,7 @@ function getDashboardData(targetPeriode, bypassCache) {
         validLogCount: filteredAbsensi.length
       },
       belowStandard: belowStandard,
+      allAbsensi: filteredAbsensi,
       deptSummary: deptSummary,
       periods: periods,
       defaultPeriode: defaultPeriodeKey,

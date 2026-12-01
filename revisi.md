@@ -192,3 +192,31 @@ STATUS SAAT INI: IMPLEMENTASI SELESAI & DIVERIFIKASI (SIAP DEPLOYMENT)
 2. **Proactive PIN Modal:** Pengguna yang belum memiliki session token di Vercel langsung disapa modal PIN tanpa memicu error merah palsu pada initial load.
 3. **Proxy Defense:** Penambahan trim string pada secret, buffer length safety check pada HMAC `timingSafeEqual`, dan format standar JSON error untuk non-JSON Apps Script responses.
 4. **Protected Features:** Seluruh 12 fitur terproteksi, dual-mode GAS direct call, dan database Google Spreadsheet tetap 100% utuh dan aman.
+
+---
+
+## 10. Pembaruan v4.4: Feature Improvement 01 (Pencarian Dashboard, Logo Branding, Statistik Dept, & Raport Karyawan)
+
+### A. Latar Belakang & Scope Revisi
+Berdasarkan arahan pembaruan Feature Improvement 01, dilakukan 4 penyempurnaan utama:
+1. **Pencarian Dashboard Menyeluruh:**
+   - Judul diubah menjadi: *"Daftar Attendance Ratio Karyawan"*.
+   - Pencarian cepat multi-kriteria: Nama dan NIK karyawan.
+   - Filter dropdown Departemen dinamis (otomatis terisi dari data periode).
+   - Filter dropdown Kategori ATR: Semua Karyawan (default), Below Standard (<98%), Within Standard (≥98%).
+   - Indikator warna dinamis: ATR < 98% (merah/rose), ATR ≥ 98% (hijau/emerald).
+   - Seluruh filter dapat beroperasi bersamaan (simultan).
+   - Card KPI Below Standard tetap menampilkan total agregat seluruh pegawai Below Standard.
+2. **Penambahan Logo Resmi PT Batubara Lahat:**
+   - Logo resolusi tinggi ditempatkan pada Header utama (navbar), Header Raport Karyawan (Kop Surat), Modal PIN, dan Favicon browser tab.
+   - Dilengkapi fallback otomatis online CDN dan offline rendering aman untuk Google Apps Script & Vercel.
+3. **Pembersihan Statistik Departemen:**
+   - Baris departemen kosong, null, "-", spasi, atau dengan 0 karyawan otomatis dieliminasi dari agregasi backend (`code.gs`) maupun frontend rendering (`index.html`).
+4. **Pembaruan Format Raport Karyawan:**
+   - Menghilangkan seluruh seksi tanda tangan 3 pihak (Pegawai Bersangkutan, Atasan Langsung, Konselor HRD).
+   - Menggantikan dengan catatan monitoring dan arsip resmi HRD yang rapi, profesional, dan proporsional untuk format cetak A4 Portrait.
+
+### B. Status Pengujian
+- Bracket balance check: 100% Pass (Parentheses, Curly braces, Square brackets seimbang sempurna).
+- Dual mode compatibility: Teruji aman di Google Apps Script dan Vercel.
+- Protected features: Formula, spreadsheet, auth secret, PIN, dan database 100% utuh dan tidak tersentuh.

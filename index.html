@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LAPORAN ABSENSI & PENGELOLAAN KARYAWAN</title>
+  <title>PT BATUBARA LAHAT — Laporan Absensi & Pengelolaan Karyawan</title>
+  <link rel="icon" type="image/png" href="assets/logo.png">
   <!-- Tailwind CSS Modern via CDN -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -182,18 +183,19 @@
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-16">
         
-        <!-- Identitas Sistem -->
-        <div class="flex items-center space-x-3">
-          <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center shadow-lg shadow-emerald-500/20">
-            <svg class="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" />
-            </svg>
+        <!-- Identitas Sistem & Logo PT Batubara Lahat -->
+        <div class="flex items-center space-x-3.5">
+          <div class="h-11 px-2.5 py-1 bg-white rounded-xl flex items-center justify-center shadow-md shadow-slate-950/30">
+            <img src="assets/logo.png" alt="PT Batubara Lahat" class="h-8 w-auto max-w-[130px] object-contain ptbl-logo-img" onerror="this.onerror=null; this.src='https://hris-atr-ptbl.vercel.app/assets/logo.png';">
           </div>
           <div>
-            <h1 class="text-base sm:text-lg font-bold tracking-tight text-white leading-tight">
-              LAPORAN ABSENSI & PENGELOLAAN KARYAWAN
-            </h1>
-            <p class="text-xs text-emerald-400 font-medium">HRD Absensi & Raport (Tersinkronisasi Rumus LogAbsensi)</p>
+            <div class="flex items-center space-x-2">
+              <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white leading-tight">
+                PT BATUBARA LAHAT
+              </h1>
+              <span class="hidden md:inline-block text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30">HRIS ATR</span>
+            </div>
+            <p class="text-xs text-slate-300 font-medium">Laporan Absensi & Pengelolaan Karyawan</p>
           </div>
         </div>
 
@@ -328,31 +330,54 @@
 
       </div>
 
-      <!-- PANEL PERINGATAN MERAH KRITIS (BELOW STANDARD / ATR < 98%) -->
-      <div class="bg-white rounded-2xl border border-rose-200 shadow-sm overflow-hidden">
-        <div class="bg-gradient-to-r from-rose-500 to-rose-600 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+      <!-- PANEL DAFTAR ATTENDANCE RATIO KARYAWAN -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-700">
           <div class="flex items-center space-x-3 text-white">
             <div class="p-2 bg-white/10 rounded-lg">
-              <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+              <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
             </div>
             <div>
-              <h2 class="text-base font-bold text-white tracking-wide">Daftar Pegawai Below Standard (&lt; 98%)</h2>
-              <p class="text-xs text-rose-100">Karyawan yang rasio kehadirannya berada di bawah standar perusahaan pada periode berjalan</p>
+              <h2 class="text-base font-bold text-white tracking-wide">Daftar Attendance Ratio Karyawan</h2>
+              <p class="text-xs text-slate-300">Monitoring rasio kehadiran seluruh karyawan, evaluasi kinerja, dan pembinaan kedisiplinan pada periode berjalan</p>
             </div>
           </div>
-          <span class="text-xs font-semibold bg-white/20 text-white px-3 py-1 rounded-full self-start sm:self-auto">Status: Evaluasi & Raport</span>
+          <span class="text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full self-start sm:self-auto">Status: Rekap & Monitoring ATR</span>
         </div>
 
         <div class="p-6">
-          <!-- Filter Pencarian Cepat & Info Count Below Standard -->
-          <div class="mb-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div class="relative w-full sm:w-80">
-              <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+          <!-- Filter Bar Interaktif: Pencarian Nama/NIK + Filter Departemen + Filter Kategori ATR -->
+          <div class="mb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
+              <!-- Pencarian Nama / NIK -->
+              <div class="relative flex-1 sm:max-w-xs">
+                <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
+                  <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                </div>
+                <input type="text" id="searchDashboardKritis" oninput="onFilterDashboardChange()" placeholder="Cari Nama / NIK Karyawan..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white placeholder-slate-400 text-slate-700 transition">
               </div>
-              <input type="text" id="searchDashboardKritis" oninput="onSearchDashboardKritis()" placeholder="Cari Nama / ID Karyawan..." class="w-full pl-9 pr-3 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 bg-white placeholder-slate-400 text-slate-700 transition">
+
+              <!-- Filter Departemen -->
+              <div class="sm:w-48">
+                <select id="filterDashboardDept" onchange="onFilterDashboardChange()" class="w-full py-2 px-3 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition">
+                  <option value="">Semua Departemen</option>
+                </select>
+              </div>
+
+              <!-- Filter Kategori ATR -->
+              <div class="sm:w-52">
+                <select id="filterDashboardCategory" onchange="onFilterDashboardChange()" class="w-full py-2 px-3 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition">
+                  <option value="all">Semua Karyawan</option>
+                  <option value="below">Below Standard: ATR &lt;98%</option>
+                  <option value="within">Within Standard: ATR &ge;98%</option>
+                </select>
+              </div>
             </div>
-            <p id="belowStandardCountInfo" class="text-xs text-slate-500 font-medium"></p>
+
+            <!-- Info Jumlah Hasil -->
+            <div class="flex items-center justify-between sm:justify-end gap-2">
+              <p id="belowStandardCountInfo" class="text-xs text-slate-500 font-medium"></p>
+            </div>
           </div>
 
           <div class="overflow-x-auto">
@@ -547,11 +572,13 @@
   <!-- ================= MODAL AUTENTIKASI PIN AKSES PENGGUNA (LAYER 2 AUTH) ================= -->
   <div id="modalAuthPin" class="fixed inset-0 bg-slate-900/75 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4 no-print">
     <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-200 text-center">
-      <div class="w-12 h-12 mx-auto rounded-2xl bg-emerald-100 text-emerald-700 flex items-center justify-center text-xl shadow-inner mb-3">
-        🔐
+      <div class="h-14 mx-auto mb-3 flex items-center justify-center">
+        <div class="p-2 bg-slate-50 border border-slate-200 rounded-2xl shadow-sm">
+          <img src="assets/logo.png" alt="PT Batubara Lahat" class="h-9 w-auto object-contain ptbl-logo-img" onerror="this.onerror=null; this.src='https://hris-atr-ptbl.vercel.app/assets/logo.png';">
+        </div>
       </div>
       <h3 class="text-base font-bold text-slate-800">Autentikasi Akses HRD</h3>
-      <p class="text-xs text-slate-500 mt-1">Masukkan PIN Otorisasi untuk membuka database dan laporan kehadiran PTBL.</p>
+      <p class="text-xs text-slate-500 mt-1">Masukkan PIN Otorisasi untuk membuka database dan laporan kehadiran PT Batubara Lahat.</p>
 
       <form id="formAuthPin" onsubmit="handleAuthPinSubmit(event)" class="mt-5 space-y-4 text-left">
         <div>
@@ -1886,9 +1913,10 @@
     }
 
     /**
-     * Render Baris Tabel Below Standard dengan Dukungan Limit 10 & Pencarian In-Memory
+     * Render Baris Tabel Daftar Attendance Ratio Karyawan
+     * Mendukung multi-filter (Pencarian Nama/NIK, Departemen, Kategori ATR)
      */
-    function renderBelowStandardRows(rowsToDisplay, totalBelowStandard, isSearchActive) {
+    function renderDashboardAttendanceRows(rowsToDisplay, totalAll, totalBelow, isFilterActive) {
       var tbodyKritis = document.getElementById("tbodyKritisList");
       var infoCount = document.getElementById("belowStandardCountInfo");
       if (!tbodyKritis) return;
@@ -1902,131 +1930,209 @@
         return;
       }
 
-      if (totalBelowStandard === 0) {
+      if (totalAll === 0) {
         if (infoCount) infoCount.innerText = "";
-        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Seluruh pegawai berada dalam batas standar (Within Standard &ge; 98%) pada periode ' + (appState.selectedPeriode || "") + '.</td></tr>';
+        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada data karyawan pada periode ' + (appState.selectedPeriode || "") + '.</td></tr>';
         return;
       }
 
       if (rowsToDisplay.length === 0) {
-        if (infoCount) infoCount.innerText = "Ditemukan 0 pegawai (dari total " + totalBelowStandard + " Below Standard)";
-        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada pegawai Below Standard yang cocok dengan kata kunci pencarian.</td></tr>';
+        if (infoCount) infoCount.innerText = "Ditemukan 0 karyawan (dari total " + totalAll + " karyawan)";
+        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan yang cocok dengan kriteria filter / pencarian yang dipilih.</td></tr>';
         return;
       }
 
       // Update info counter
       if (infoCount) {
-        if (isSearchActive) {
-          infoCount.innerText = "Ditemukan " + rowsToDisplay.length + " pegawai (dari total " + totalBelowStandard + " Below Standard)";
+        if (isFilterActive) {
+          infoCount.innerText = "Ditemukan " + rowsToDisplay.length + " karyawan (dari total " + totalAll + " karyawan)";
         } else {
-          if (totalBelowStandard > 10) {
-            infoCount.innerText = "Menampilkan 10 dari " + totalBelowStandard + " pegawai (Prioritas ATR Terendah)";
-          } else {
-            infoCount.innerText = "Menampilkan " + rowsToDisplay.length + " dari " + totalBelowStandard + " pegawai";
-          }
+          infoCount.innerText = "Menampilkan " + rowsToDisplay.length + " karyawan (" + totalBelow + " Below Standard, " + (totalAll - totalBelow) + " Within Standard)";
         }
       }
 
-      var kritisHtml = rowsToDisplay.map(function(a) {
+      var html = rowsToDisplay.map(function(a) {
         var k = appState.karyawanMap[a.karyawanId] || { nama: a.nama || "Pegawai", id: a.karyawanId, departemen: a.departemen, jabatan: a.jabatan };
-        var ratioVal = typeof a.ratio === 'number' ? a.ratio : parseFloat(a.ratio) || 0;
-        return '<tr class="hover:bg-rose-50/30 transition">' +
+        var ratioVal = typeof a.ratio === 'number' ? a.ratio : (typeof a.ratioNumeric === 'number' ? a.ratioNumeric : parseFloat(a.ratio) || 0);
+        var isBelow = ratioVal < 98.0;
+
+        return '<tr class="' + (isBelow ? 'hover:bg-rose-50/30' : 'hover:bg-emerald-50/20') + ' transition">' +
           '<td class="py-3 px-4">' +
             '<p class="font-bold text-slate-800">' + (a.nama || k.nama) + '</p>' +
             '<p class="text-[11px] text-slate-400 font-mono">ID: ' + a.karyawanId + '</p>' +
           '</td>' +
           '<td class="py-3 px-4 text-xs text-slate-600">' +
-            '<p class="font-medium text-slate-700">' + (a.departemen || k.departemen) + '</p>' +
-            '<p class="text-[11px] text-slate-400">' + (a.jabatan || k.jabatan) + '</p>' +
+            '<p class="font-medium text-slate-700">' + (a.departemen || k.departemen || '-') + '</p>' +
+            '<p class="text-[11px] text-slate-400">' + (a.jabatan || k.jabatan || '-') + '</p>' +
           '</td>' +
           '<td class="py-3 px-4 text-center text-xs font-semibold text-slate-700">' + a.hadir + ' / ' + a.hariKerja + ' Hari</td>' +
           '<td class="py-3 px-4 text-center text-xs">' +
             '<span class="text-amber-600 font-medium">S: ' + a.sakit + '</span> | ' +
             '<span class="text-blue-600 font-medium">I: ' + a.izin + '</span> | ' +
-            '<span class="text-rose-600 font-bold">A: ' + a.alpa + '</span>' +
+            '<span class="' + (a.alpa > 0 ? 'text-rose-600 font-bold' : 'text-slate-500 font-medium') + '">A: ' + a.alpa + '</span>' +
           '</td>' +
           '<td class="py-3 px-4 text-center">' +
-            '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300 shadow-sm">' +
-              '<svg class="w-3 h-3 mr-1 text-rose-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>' +
-              ratioVal.toFixed(0) + '% (Below Standard)' +
-            '</span>' +
+            (isBelow 
+              ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300 shadow-sm">' +
+                  '<svg class="w-3 h-3 mr-1 text-rose-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>' +
+                  ratioVal.toFixed(0) + '% (Below Standard)' +
+                '</span>'
+              : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-300 shadow-sm">' +
+                  '<svg class="w-3 h-3 mr-1 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>' +
+                  ratioVal.toFixed(0) + '% (Within Standard)' +
+                '</span>'
+            ) +
           '</td>' +
           '<td class="py-3 px-4 text-center text-xs text-slate-600 font-medium">' +
             (a.catatan ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">' + a.catatan + '</span>' : '-') +
           '</td>' +
           '<td class="py-3 px-4 text-center">' +
             '<div class="flex items-center justify-center space-x-2">' +
-              '<button onclick="quickActionRaport(\'' + a.karyawanId + '\')" class="bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-sm transition">' +
+              '<button onclick="quickActionRaport(\'' + a.karyawanId + '\')" class="' + (isBelow ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700') + ' text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-sm transition">' +
                 '+ Buat Raport' +
               '</button>' +
-              '<button onclick="exportPdfRaport(\'' + a.karyawanId + '\')" class="bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold px-2 py-1 rounded-lg transition" title="Export PDF Raport">' +
+              '<button onclick="exportPdfRaport(\'' + a.karyawanId + '\')" class="' + (isBelow ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200') + ' text-[11px] font-semibold px-2 py-1 rounded-lg transition" title="Export PDF Raport">' +
                 'Raport PDF' +
               '</button>' +
             '</div>' +
           '</td>' +
         '</tr>';
       }).join('');
-      tbodyKritis.innerHTML = kritisHtml;
+
+      tbodyKritis.innerHTML = html;
     }
 
     /**
-     * Handler Pencarian Cepat Nama / ID Karyawan pada Dashboard (In-Memory Filtering)
+     * Mengisi dropdown filter departemen pada dashboard secara dinamis
      */
-    function onSearchDashboardKritis() {
-      var d = appState.dashboardData;
-      var allRows = (d && d.belowStandard) ? d.belowStandard : [];
-      var searchEl = document.getElementById("searchDashboardKritis");
-      var query = searchEl ? searchEl.value.toLowerCase().trim() : "";
+    function populateDashboardDeptFilter(allRows) {
+      var selectDept = document.getElementById("filterDashboardDept");
+      if (!selectDept) return;
+      var curVal = selectDept.value;
 
-      if (!query) {
-        var top10 = allRows.slice(0, 10);
-        renderBelowStandardRows(top10, allRows.length, false);
-        return;
+      var deptSet = {};
+      allRows.forEach(function(a) {
+        var k = appState.karyawanMap[a.karyawanId] || {};
+        var dept = (a.departemen || k.departemen || "").trim();
+        if (dept && dept !== "-" && dept.toLowerCase() !== "null" && dept.toLowerCase() !== "undefined") {
+          deptSet[dept] = true;
+        }
+      });
+
+      var deptList = Object.keys(deptSet).sort();
+      var opts = '<option value="">Semua Departemen</option>';
+      deptList.forEach(function(dName) {
+        opts += '<option value="' + dName + '"' + (dName === curVal ? ' selected' : '') + '>' + dName + '</option>';
+      });
+      selectDept.innerHTML = opts;
+    }
+
+    /**
+     * Handler Multi-Filter Dashboard (Nama/NIK, Departemen, Kategori ATR)
+     */
+    function onFilterDashboardChange() {
+      var d = appState.dashboardData;
+      var allRows = (d && d.allAbsensi && d.allAbsensi.length > 0) ? d.allAbsensi : ((d && d.belowStandard) ? d.belowStandard : []);
+
+      // Fallback ke appState.absensi jika allRows kosong
+      if ((!allRows || allRows.length === 0) && appState.absensi && appState.absensi.length > 0) {
+        allRows = appState.absensi.filter(function(a) {
+          var aKey = a.periodeKey || a.periode;
+          return !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
+        });
       }
+
+      var searchEl = document.getElementById("searchDashboardKritis");
+      var deptEl = document.getElementById("filterDashboardDept");
+      var catEl = document.getElementById("filterDashboardCategory");
+
+      var searchVal = searchEl ? searchEl.value.toLowerCase().trim() : "";
+      var deptVal = deptEl ? deptEl.value : "";
+      var catVal = catEl ? catEl.value : "all";
+
+      var isFilterActive = (searchVal !== "" || deptVal !== "" || catVal !== "all");
+
+      var totalBelow = 0;
+      allRows.forEach(function(a) {
+        var rVal = typeof a.ratio === 'number' ? a.ratio : (typeof a.ratioNumeric === 'number' ? a.ratioNumeric : parseFloat(a.ratio) || 0);
+        if (rVal < 98.0) totalBelow++;
+      });
 
       var filtered = allRows.filter(function(a) {
         var k = appState.karyawanMap[a.karyawanId] || {};
-        var nama = (a.nama || k.nama || "").toLowerCase();
-        var idStr = (a.karyawanId || "").toLowerCase();
-        return nama.indexOf(query) !== -1 || idStr.indexOf(query) !== -1;
+        var rVal = typeof a.ratio === 'number' ? a.ratio : (typeof a.ratioNumeric === 'number' ? a.ratioNumeric : parseFloat(a.ratio) || 0);
+        var isUnder = rVal < 98.0;
+
+        // Filter Kategori ATR
+        if (catVal === "below" && !isUnder) return false;
+        if (catVal === "within" && isUnder) return false;
+
+        // Filter Departemen
+        var rowDept = (a.departemen || k.departemen || "").trim();
+        if (deptVal && rowDept !== deptVal) return false;
+
+        // Filter Pencarian Nama / NIK
+        if (searchVal) {
+          var nama = (a.nama || k.nama || "").toLowerCase();
+          var idStr = (a.karyawanId || "").toLowerCase();
+          if (nama.indexOf(searchVal) === -1 && idStr.indexOf(searchVal) === -1) {
+            return false;
+          }
+        }
+
+        return true;
       });
 
-      renderBelowStandardRows(filtered, allRows.length, true);
+      renderDashboardAttendanceRows(filtered, allRows.length, totalBelow, isFilterActive);
     }
 
+    // Alias kompatibilitas
+    var onSearchDashboardKritis = onFilterDashboardChange;
+
     /**
-     * RENDER 1: DASHBOARD & INDIKATOR MERAH (BELOW STANDARD / ATR < 98%)
-     * Menggunakan Batch DOM Insertion (Zero Layout Thrashing)
+     * RENDER 1: DASHBOARD & MONITORING ATTENDANCE RATIO KARYAWAN
      */
     function renderDashboard() {
       var d = appState.dashboardData;
       if (d && d.summary) {
         document.getElementById("statTotalKaryawan").innerText = d.summary.totalKaryawan;
         document.getElementById("statAvgRatio").innerText = d.summary.avgRatio + "%";
-        // Card KPI tetap menampilkan TOTAL SELURUH pegawai Below Standard (contoh: 120)
+        // Card KPI tetap menampilkan TOTAL SELURUH pegawai Below Standard
         document.getElementById("statKritisCount").innerText = d.summary.countKritis;
         document.getElementById("statTotalRaport").innerText = d.summary.totalRaport;
       }
 
-      var allKritis = (d && d.belowStandard) ? d.belowStandard : [];
-      var searchEl = document.getElementById("searchDashboardKritis");
-      var query = searchEl ? searchEl.value.toLowerCase().trim() : "";
-
-      if (query) {
-        onSearchDashboardKritis();
-      } else {
-        var top10 = allKritis.slice(0, 10);
-        renderBelowStandardRows(top10, allKritis.length, false);
+      var allRows = (d && d.allAbsensi && d.allAbsensi.length > 0) ? d.allAbsensi : ((d && d.belowStandard) ? d.belowStandard : []);
+      if ((!allRows || allRows.length === 0) && appState.absensi && appState.absensi.length > 0) {
+        allRows = appState.absensi.filter(function(a) {
+          var aKey = a.periodeKey || a.periode;
+          return !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
+        });
       }
 
-      // Render Ringkasan Departemen
+      // Populate filter dropdown departemen
+      populateDashboardDeptFilter(allRows);
+
+      // Jalankan filter/search dashboard
+      onFilterDashboardChange();
+
+      // Render Ringkasan Departemen (Hanya departemen valid dengan count > 0)
       var deptList = (d && d.deptSummary) ? d.deptSummary : [];
       var tbodyDept = document.getElementById("tbodyDeptList");
 
-      if (deptList.length === 0) {
+      // Filter eliminasi departemen kosong atau jumlah pegawai 0
+      var cleanDeptList = deptList.filter(function(dInfo) {
+        if (!dInfo) return false;
+        var name = (dInfo.name || "").trim();
+        if (!name || name === "-" || name.toLowerCase() === "null" || name.toLowerCase() === "undefined") return false;
+        var count = parseInt(dInfo.count, 10) || 0;
+        return count > 0;
+      });
+
+      if (cleanDeptList.length === 0) {
         tbodyDept.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-xs text-slate-400">Belum ada rekap departemen.</td></tr>';
       } else {
-        var deptHtml = deptList.map(function(dInfo) {
+        var deptHtml = cleanDeptList.map(function(dInfo) {
           return '<tr class="hover:bg-slate-50 transition">' +
             '<td class="py-3 px-4 font-semibold text-slate-800">' + dInfo.name + '</td>' +
             '<td class="py-3 px-4 text-center text-slate-600">' + dInfo.count + ' Pegawai</td>' +
@@ -2268,7 +2374,20 @@
 
       var abs = appState.absensi.find(function(a) { 
         return a.karyawanId === karyawanId && a.periode === appState.selectedPeriode; 
-      }) || { hariKerja: 31, hadir: 31, sakit: 0, izin: 0, alpa: 0, ratio: 100, statusRasio: "Within Standard", catatan: "-" };
+      });
+      if (!abs && appState.dashboardData && appState.dashboardData.allAbsensi) {
+        abs = appState.dashboardData.allAbsensi.find(function(a) {
+          return a.karyawanId === karyawanId;
+        });
+      }
+      if (!abs && appState.dashboardData && appState.dashboardData.belowStandard) {
+        abs = appState.dashboardData.belowStandard.find(function(a) {
+          return a.karyawanId === karyawanId;
+        });
+      }
+      if (!abs) {
+        abs = { hariKerja: 31, hadir: 31, off: 0, cuti: 0, sakit: 0, izin: 0, alpa: 0, ratio: 100, statusRasio: "Within Standard", catatan: "-" };
+      }
 
       var kronologiRaport = appState.raport.filter(function(r) {
         return r.karyawanId === karyawanId;
@@ -2278,10 +2397,20 @@
       var isBelow = abs.statusRasio === "Below Standard" || ratioVal < 98.0;
 
       var docHtml = '' +
-        '<div class="border-b-2 border-slate-900 pb-4 mb-6 text-center avoid-break">' +
-          '<h2 class="text-xl font-extrabold uppercase tracking-wider text-slate-900">LAPORAN ABSENSI & PENGELOLAAN KARYAWAN</h2>' +
-          '<p class="text-xs text-slate-500 font-medium mt-1">DOKUMEN RESMI RAPORT KEDISIPLINAN & EVALUASI KERJA PEGAWAI</p>' +
-          '<p class="text-[11px] text-slate-400 mt-0.5">Periode Evaluasi: ' + appState.selectedPeriode + ' | Dicetak Tanggal: ' + new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) + '</p>' +
+        '<div class="border-b-2 border-slate-900 pb-4 mb-6 flex items-center justify-between gap-4 avoid-break">' +
+          '<div class="flex items-center space-x-4">' +
+            '<img src="assets/logo.png" alt="PT Batubara Lahat" class="h-14 w-auto max-w-[160px] object-contain ptbl-logo-img" onerror="this.onerror=null; this.src=\'https://hris-atr-ptbl.vercel.app/assets/logo.png\';">' +
+            '<div class="text-left">' +
+              '<h2 class="text-lg font-black tracking-wider text-slate-900 leading-tight">PT BATUBARA LAHAT</h2>' +
+              '<p class="text-xs font-bold text-slate-700 uppercase tracking-wide">HUMAN RESOURCE DEPARTMENT</p>' +
+              '<p class="text-[11px] text-slate-500">Divisi Pengelolaan SDM & Evaluasi Kinerja Karyawan</p>' +
+            '</div>' +
+          '</div>' +
+          '<div class="text-right">' +
+            '<h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">RAPORT KEDISIPLINAN PEGAWAI</h3>' +
+            '<p class="text-[11px] text-slate-600 font-medium mt-0.5">Periode: ' + appState.selectedPeriode + '</p>' +
+            '<p class="text-[10px] text-slate-400 mt-0.5">Dicetak: ' + new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) + '</p>' +
+          '</div>' +
         '</div>' +
 
         '<!-- BIODATA KARYAWAN -->' +
@@ -2376,26 +2505,10 @@
 
       docHtml += '</div>' +
 
-        '<!-- LEMBAR PENGESAHAN TANDA TANGAN 3 PIHAK -->' +
-        '<div class="mt-12 pt-4 border-t border-slate-200 avoid-break">' +
-          '<p class="text-xs text-slate-600 mb-8 text-center font-medium">Laporan raport ini disusun secara sah sebagai arsip resmi evaluasi kedisiplinan dan pembinaan sumber daya manusia.</p>' +
-          '<div class="grid grid-cols-3 gap-6 text-center text-xs">' +
-            '<div>' +
-              '<p class="text-slate-500 mb-16">Pegawai Bersangkutan,</p>' +
-              '<p class="font-bold underline text-slate-900">' + k.nama + '</p>' +
-              '<p class="text-[11px] text-slate-400 font-mono">ID: ' + k.id + '</p>' +
-            '</div>' +
-            '<div>' +
-              '<p class="text-slate-500 mb-16">Atasan Langsung,</p>' +
-              '<p class="font-bold underline text-slate-900">( ........................................ )</p>' +
-              '<p class="text-[11px] text-slate-400">Head Section ' + k.departemen + '</p>' +
-            '</div>' +
-            '<div>' +
-              '<p class="text-slate-500 mb-16">Konselor HRD,</p>' +
-              '<p class="font-bold underline text-slate-900">Feny Septiani (OC)</p>' +
-              '<p class="text-[11px] text-slate-400">Human Resource Department</p>' +
-            '</div>' +
-          '</div>' +
+        '<!-- CATATAN DOKUMENTASI & MONITORING INTERNAL HRD -->' +
+        '<div class="mt-8 pt-4 border-t border-slate-200 text-center text-[11px] text-slate-500 avoid-break">' +
+          '<p class="font-medium text-slate-600">Dokumen ini diterbitkan oleh Human Resource Department PT Batubara Lahat sebagai rekaman data pemantauan kedisiplinan dan evaluasi berkala.</p>' +
+          '<p class="text-[10px] text-slate-400 mt-1">Dicetak secara digital melalui Sistem HRIS ATR PT Batubara Lahat | ' + new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) + '</p>' +
         '</div>';
 
       document.getElementById("printArea").innerHTML = docHtml;
