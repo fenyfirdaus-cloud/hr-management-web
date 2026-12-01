@@ -220,3 +220,24 @@ Berdasarkan arahan pembaruan Feature Improvement 01, dilakukan 4 penyempurnaan u
 - Bracket balance check: 100% Pass (Parentheses, Curly braces, Square brackets seimbang sempurna).
 - Dual mode compatibility: Teruji aman di Google Apps Script dan Vercel.
 - Protected features: Formula, spreadsheet, auth secret, PIN, dan database 100% utuh dan tidak tersentuh.
+
+---
+
+## 11. Pembaruan v4.5: Global Search DataKaryawan, Top 5 Lowest ATR Default, & Validasi Data 0/0 Hari
+
+### A. Akar Masalah & Solusi yang Diterapkan
+1. **Global Search Terbatas ke Below Standard (119 Karyawan):**
+   - *Akar Masalah:* Sebelumnya pencarian Dashboard hanya membaca `allAbsensi` (yang bila backend Apps Script belum di-update atau pegawai belum memiliki log di `LogAbsensi`, menyusut hanya ke `belowStandard` = 119 karyawan). Selain itu `exportPdfRaport` yang dipanggil langsung dari Dashboard tidak memuat `appState.raport` / `appState.karyawan` apabila user belum mengunjungi tab lain.
+   - *Solusi:* Implementasi `buildDashboardMasterList()` di [index.html](file:///c:/Users/Feny%20Septiani/.gemini/antigravity-ide/Project%20Feny/index.html) yang menyatukan seluruh karyawan dari `DataKaryawan` (`karyawanLookup` + `karyawan`) dan `LogAbsensi` (`allAbsensi` / `absensi` / fallback background fetch) berbasis **NIK (`karyawanId`)** sebagai unique identifier. Pencarian Nama/NIK bersifat case-insensitive parsial, dan filter departemen & kategori ATR (`Semua Karyawan`, `Below Standard <98%`, `Within Standard >=98%`) beroperasi terhadap seluruh database.
+2. **Pembatasan Default Dashboard ("Top 5 Lowest Attendance Ratio"):**
+   - Kondisi default tanpa filter aktif hanya menampilkan maksimal 5 pegawai Below Standard terendah (diurutkan ascending berdasarkan ATR) dengan judul bagian *"Top 5 Lowest Attendance Ratio"*.
+   - Saat pencarian atau filter aktif, judul berubah menjadi *"Daftar Attendance Ratio Karyawan"* dan menampilkan seluruh baris yang cocok tanpa batasan 5. Ketika filter dikosongkan kembali, otomatis kembali ke Top 5.
+3. **Raport PDF Seluruh Karyawan:**
+   - Fungsi `exportPdfRaport` diubah menjadi `async` untuk otomatis menarik data lengkap `employees`, `reports`, dan `attendance` (bila belum ada di cache klien) berdasarkan NIK.
+   - Jika tidak ada catatan disiplin, menampilkan teks resmi **"Tidak Ada Riwayat Pengelolaan"** tanpa membuat pelanggaran fiktif.
+4. **Validasi Denominator `0/0 Hari` & Anomali `0 Hadir`:**
+   - Memperluas alias kolom header di `getHeaderMapLogAbsensi` dan menambahkan `parseIntSafe` / `parseNumericRatio` tahan error formula (`#DIV/0!`, `N/A`, `#N/A`) di [code.gs](file:///c:/Users/Feny%20Septiani/.gemini/antigravity-ide/Project%20Feny/code.gs).
+   - Jika `TotalHariKerja <= 0` atau rasio `null`, sistem menampilkan **`N/A (Belum Ada Data)`** (bukan `0% Below Standard`), tidak memasukkannya ke rata-rata maupun daftar Below Standard.
+   - Jika `TotalHariKerja > 0`, `JumlahHadir === 0`, dan `S + I + A < TotalHariKerja`, sistem memunculkan tag verifikasi data informatif tanpa mengubah formula bisnis ATR Google Spreadsheet.
+5. **Summary Dashboard (KPI Cards):**
+   - Seluruh 4 kartu KPI (`Total Pegawai`, `Rata-Rata ATR`, `Below Standard`, `Kasus Raport`) tetap dihitung dari keseluruhan data periode terpilih di backend (`code.gs`), tidak pernah berubah karena pembatasan Top 5 atau hasil pencarian.

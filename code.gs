@@ -92,23 +92,23 @@ function getHeaderMapLogAbsensi(headerRow) {
       map.departemen = col;
     } else if (clean === "periodebulan" || clean === "periode" || clean === "bulan") {
       map.periode = col;
-    } else if (clean === "totalharikerja" || clean === "harikerja" || clean === "hk") {
+    } else if (clean === "totalharikerja" || clean === "harikerja" || clean === "jumlahharikerja" || clean === "jmlharikerja" || clean === "hk") {
       map.hariKerja = col;
-    } else if (clean === "jumlahhadir" || clean === "hadir") {
+    } else if (clean === "jumlahhadir" || clean === "hadir" || clean === "totalhadir" || clean === "jmlhadir" || clean === "kehadiran") {
       map.hadir = col;
-    } else if (clean === "jumlahoff" || clean === "off") {
+    } else if (clean === "jumlahoff" || clean === "off" || clean === "totaloff" || clean === "jmloff") {
       map.off = col;
-    } else if (clean === "jumlahcuti" || clean === "cuti") {
+    } else if (clean === "jumlahcuti" || clean === "cuti" || clean === "totalcuti" || clean === "jmlcuti") {
       map.cuti = col;
-    } else if (clean === "jumlahsakit" || clean === "sakit") {
+    } else if (clean === "jumlahsakit" || clean === "sakit" || clean === "totalsakit" || clean === "jmlsakit") {
       map.sakit = col;
-    } else if (clean === "jumlahizin" || clean === "izin") {
+    } else if (clean === "jumlahizin" || clean === "izin" || clean === "totalizin" || clean === "jmlizin") {
       map.izin = col;
-    } else if (clean === "jumlahalpa" || clean === "alpa") {
+    } else if (clean === "jumlahalpa" || clean === "alpa" || clean === "jumlahalfa" || clean === "alfa" || clean === "totalalpa" || clean === "jmlalpa" || clean === "alpha" || clean === "jumlahalpha") {
       map.alpa = col;
-    } else if (clean === "attendanceratio" || clean === "ratio" || clean === "rasio" || clean === "atr") {
+    } else if (clean === "attendanceratio" || clean === "ratio" || clean === "rasio" || clean === "atr" || clean === "rasiokehadiran") {
       map.ratio = col;
-    } else if (clean === "statusrasio" || clean === "status") {
+    } else if (clean === "statusrasio" || clean === "status" || clean === "statusatr") {
       map.statusRasio = col;
     } else if (clean === "catatanhrd" || clean === "catatan") {
       map.catatan = col;
@@ -299,13 +299,26 @@ function getCurrentRunningPayrollPeriodKey() {
 }
 
 /**
+ * Parsing bilangan bulat aman dari string display Google Sheets (contoh: "31 Hari", "31.0", "", "#N/A")
+ */
+function parseIntSafe(val) {
+  if (val === undefined || val === null || val === "") return 0;
+  if (typeof val === "number") return isNaN(val) ? 0 : Math.round(val);
+  var str = val.toString().replace(/,/g, ".").trim();
+  var m = str.match(/-?\d+(\.\d+)?/);
+  if (!m) return 0;
+  var parsed = parseFloat(m[0]);
+  return isNaN(parsed) ? 0 : Math.round(parsed);
+}
+
+/**
  * Parsing Nilai Numerik Asli Attendance Ratio dari Kolom N
- * Menangani string persentase ("96%"), desimal ("0.96"), float ("96.5"), atau nilai kosong
+ * Menangani string persentase ("96%"), desimal ("0.96"), float ("96.5"), atau nilai kosong / error formula (#DIV/0!, N/A)
  */
 function parseNumericRatio(rawRatio) {
   if (rawRatio === undefined || rawRatio === null) return null;
   var str = rawRatio.toString().trim();
-  if (str === "" || str === "-" || str === "N/A") return null;
+  if (str === "" || str === "-" || str.toUpperCase() === "N/A" || str.indexOf("#") === 0) return null;
 
   var hasPercent = str.indexOf("%") >= 0;
   var cleanStr = str.replace(/%/g, '').replace(/,/g, '.').trim();
@@ -729,21 +742,44 @@ function readLogAbsensiBatch(ss) {
       periods.push(normP);
     }
 
-    // Parsing Attendance Ratio dari Kolom N
+    var hariKerja = parseIntSafe(rA[hMap.hariKerja]);
+    var hadir = parseIntSafe(rA[hMap.hadir]);
+    var off = (hMap.off >= 0 && hMap.off < rA.length) ? parseIntSafe(rA[hMap.off]) : 0;
+    var cuti = (hMap.cuti >= 0 && hMap.cuti < rA.length) ? parseIntSafe(rA[hMap.cuti]) : 0;
+    var sakit = parseIntSafe(rA[hMap.sakit]);
+    var izin = parseIntSafe(rA[hMap.izin]);
+    var alpa = parseIntSafe(rA[hMap.alpa]);
+
+    // Parsing Attendance Ratio dari Kolom N (sumber formula Google Sheets)
     var rawRatio = rA[hMap.ratio];
     var ratioVal = parseNumericRatio(rawRatio);
 
     // Evaluasi Status Rasio (Standar Perusahaan: >=98% Within Standard, <98% Below Standard)
-    var rawStatus = (rA[hMap.statusRasio] || "").toString().trim();
+    // Validasi: Jika TotalHariKerja (denominator) = 0 atau ratio tidak valid -> N/A / Belum Ada Data (BUKAN 0% Below Standard)
     var isBelow = false;
     var statusFinal = "";
+    var dataAnomaly = "";
 
-    if (ratioVal !== null) {
+    if (hariKerja <= 0) {
+      ratioVal = null;
+      isBelow = false;
+      statusFinal = "Belum Ada Data";
+    } else if (ratioVal !== null) {
       isBelow = ratioVal < 98.0;
       statusFinal = isBelow ? "Below Standard" : "Within Standard";
     } else {
-      isBelow = rawStatus.toLowerCase().indexOf("below") >= 0;
-      statusFinal = isBelow ? "Below Standard" : (rawStatus || "No Data");
+      isBelow = false;
+      statusFinal = "Belum Ada Data";
+    }
+
+    // Validasi Anomali Data Kehadiran: 0 hari hadir padahal Hari Kerja > 0 dan S+I+A belum mencakup seluruh hari kerja
+    var totalSIA = sakit + izin + alpa;
+    if (hariKerja > 0 && hadir === 0 && totalSIA < hariKerja) {
+      if ((off + cuti + totalSIA) >= hariKerja) {
+        dataAnomaly = "Full OFF/Cuti";
+      } else {
+        dataAnomaly = "Perlu Cek Data (0 Hadir, S/I/A < HK)";
+      }
     }
 
     list.push({
@@ -756,15 +792,16 @@ function readLogAbsensiBatch(ss) {
       periodeKey: periodKey,
       periodeLabel: normP.label,       // Indonesian Label: "November 2026"
       rawPeriode: rawPeriode,          // Original Sheet Value
-      hariKerja: parseInt(rA[hMap.hariKerja], 10) || 0,
-      hadir: parseInt(rA[hMap.hadir], 10) || 0,
-      off: parseInt(rA[hMap.off], 10) || 0,
-      cuti: parseInt(rA[hMap.cuti], 10) || 0,
-      sakit: parseInt(rA[hMap.sakit], 10) || 0,
-      izin: parseInt(rA[hMap.izin], 10) || 0,
-      alpa: parseInt(rA[hMap.alpa], 10) || 0,
+      hariKerja: hariKerja,
+      hadir: hadir,
+      off: off,
+      cuti: cuti,
+      sakit: sakit,
+      izin: izin,
+      alpa: alpa,
       ratio: ratioVal,                 // Float murni atau null
       statusRasio: statusFinal,
+      dataAnomaly: dataAnomaly,
       catatan: rA[hMap.catatan] || "",
       rowIndex: j + 2
     });
@@ -843,6 +880,7 @@ function getDashboardData(targetPeriode, bypassCache) {
     var totalKaryawan = 0;
     var karyawanLookup = [];
     var employeeMap = {}; // In-Memory Lookup O(1)
+    var employeeMapNorm = {}; // Fallback case-insensitive NIK lookup
     var deptEmployeeCount = {};
 
     if (sheetK) {
@@ -869,6 +907,7 @@ function getDashboardData(targetPeriode, bypassCache) {
               jabatan: jabK
             };
             employeeMap[idK] = empObj;
+            employeeMapNorm[idK.toUpperCase()] = empObj;
             karyawanLookup.push(empObj);
           }
         }
@@ -933,8 +972,8 @@ function getDashboardData(targetPeriode, bypassCache) {
                     (defaultPeriodeObj && (a.periodeKey === defaultPeriodeObj.key || a.rawPeriode === defaultPeriodeObj.raw));
 
       if (isMatch) {
-        // Normalisasi data dengan master DataKaryawan via KaryawanID
-        var emp = employeeMap[a.karyawanId];
+        // Normalisasi data dengan master DataKaryawan via KaryawanID / NIK
+        var emp = employeeMap[a.karyawanId] || employeeMapNorm[(a.karyawanId || "").toString().trim().toUpperCase()];
         var rawD = (emp && emp.departemen) ? emp.departemen : (a.departemen || "");
         var d = (rawD && rawD.toString().trim() && rawD.toString().trim() !== "-" && rawD.toString().trim() !== "null") ? rawD.toString().trim() : "Umum";
         var j = (emp && emp.jabatan) ? emp.jabatan : (a.jabatan || "");
@@ -946,37 +985,39 @@ function getDashboardData(targetPeriode, bypassCache) {
 
         filteredAbsensi.push(a);
 
-        if (typeof a.ratio === 'number') {
+        // Hanya hitung pegawai dengan denominator Hari Kerja > 0 dan nilai ratio numerik valid
+        var isValidDenominator = (a.hariKerja > 0 && typeof a.ratio === 'number');
+        if (isValidDenominator) {
           totalRasio += a.ratio;
           validRatioCount++;
 
-          if (a.ratio < 98.0 || a.statusRasio === "Below Standard") {
+          if (a.ratio < 98.0) {
             countKritis++;
             belowStandard.push(a);
           }
-        } else if (a.statusRasio === "Below Standard") {
-          countKritis++;
-          belowStandard.push(a);
         }
 
-        // Akumulasi statistik kehadiran berdasarkan Nama Departemen
+        // Akumulasi statistik kehadiran berdasarkan Nama Departemen (abaikan hariKerja = 0 dalam pembagi ATR)
         if (!deptStats[d]) {
           deptStats[d] = { name: d, totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0 };
         }
-        deptStats[d].totalHadir += a.hadir;
-        deptStats[d].logCount++;
-        if (typeof a.ratio === 'number') {
-          deptStats[d].totalRatio += a.ratio;
-          deptStats[d].validRatioCount++;
+        if (a.hariKerja > 0) {
+          deptStats[d].totalHadir += a.hadir;
+          deptStats[d].logCount++;
+          if (typeof a.ratio === 'number') {
+            deptStats[d].totalRatio += a.ratio;
+            deptStats[d].validRatioCount++;
+          }
         }
       }
     }
 
-    // Urutkan belowStandard dari Attendance Ratio terendah
+    // Urutkan belowStandard dari Attendance Ratio terendah (ascending)
     belowStandard.sort(function(x, y) {
       var rx = typeof x.ratio === 'number' ? x.ratio : 999;
       var ry = typeof y.ratio === 'number' ? y.ratio : 999;
-      return rx - ry;
+      if (rx !== ry) return rx - ry;
+      return (y.alpa || 0) - (x.alpa || 0);
     });
 
     var hasAttendanceData = filteredAbsensi.length > 0;
@@ -1018,7 +1059,7 @@ function getDashboardData(targetPeriode, bypassCache) {
         count: empCount,
         avgHadir: info.logCount > 0 ? Math.round(info.totalHadir / info.logCount) : 0,
         avgRatio: avgD,
-        isUnder: parseFloat(avgD) < 98.0 && info.logCount > 0
+        isUnder: parseFloat(avgD) < 98.0 && info.validRatioCount > 0
       });
     }
 
@@ -1340,15 +1381,15 @@ function saveAbsensi(payload) {
     var izin = parseInt(payload.izin, 10) || 0;
     var alpa = parseInt(payload.alpa, 10) || 0;
 
-    // Perhitungan Attendance Ratio:
-    var ratio = 0;
+    // Perhitungan Attendance Ratio (jika TotalHariKerja = 0 -> N/A / Belum Ada Data):
+    var ratio = null;
+    var ratioString = "N/A";
+    var statusRasio = "Belum Ada Data";
     if (hariKerja > 0) {
       ratio = Math.round(((hadir / hariKerja) * 100) * 100) / 100;
+      ratioString = Math.round(ratio) + "%";
+      statusRasio = ratio < 98.0 ? "Below Standard" : "Within Standard";
     }
-
-    // Status: Below Standard (<98%) vs Within Standard (>=98%)
-    var statusRasio = ratio < 98.0 ? "Below Standard" : "Within Standard";
-    var ratioString = Math.round(ratio) + "%";
 
     var targetKId = payload.karyawanId;
     var targetPeriode = payload.periode;

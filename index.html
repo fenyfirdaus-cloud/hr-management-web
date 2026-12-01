@@ -330,7 +330,7 @@
 
       </div>
 
-      <!-- PANEL DAFTAR ATTENDANCE RATIO KARYAWAN -->
+      <!-- PANEL TOP 5 / DAFTAR ATTENDANCE RATIO KARYAWAN -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
         <div class="bg-gradient-to-r from-slate-900 to-slate-800 px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-700">
           <div class="flex items-center space-x-3 text-white">
@@ -338,15 +338,15 @@
               <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
             </div>
             <div>
-              <h2 class="text-base font-bold text-white tracking-wide">Daftar Attendance Ratio Karyawan</h2>
-              <p class="text-xs text-slate-300">Monitoring rasio kehadiran seluruh karyawan, evaluasi kinerja, dan pembinaan kedisiplinan pada periode berjalan</p>
+              <h2 id="dashboardTableTitle" class="text-base font-bold text-white tracking-wide">Top 5 Lowest Attendance Ratio</h2>
+              <p id="dashboardTableSubtitle" class="text-xs text-slate-300">Menampilkan 5 karyawan dengan Attendance Ratio terendah kategori Below Standard (&lt;98%). Gunakan pencarian/filter untuk mencari seluruh karyawan.</p>
             </div>
           </div>
-          <span class="text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full self-start sm:self-auto">Status: Rekap & Monitoring ATR</span>
+          <span id="dashboardStatusBadge" class="text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1 rounded-full self-start sm:self-auto">Prioritas Top 5 Lowest ATR</span>
         </div>
 
         <div class="p-6">
-          <!-- Filter Bar Interaktif: Pencarian Nama/NIK + Filter Departemen + Filter Kategori ATR -->
+          <!-- Filter Bar Interaktif: Pencarian Nama/NIK Global + Filter Departemen + Filter Kategori ATR -->
           <div class="mb-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 flex-1">
               <!-- Pencarian Nama / NIK -->
@@ -354,7 +354,7 @@
                 <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-slate-400">
                   <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                 </div>
-                <input type="text" id="searchDashboardKritis" oninput="onFilterDashboardChange()" placeholder="Cari Nama / NIK Karyawan..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white placeholder-slate-400 text-slate-700 transition">
+                <input type="text" id="searchDashboardKritis" oninput="onFilterDashboardChange()" placeholder="Cari Nama / NIK Seluruh Karyawan..." class="w-full pl-9 pr-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white placeholder-slate-400 text-slate-700 transition">
               </div>
 
               <!-- Filter Departemen -->
@@ -365,13 +365,18 @@
               </div>
 
               <!-- Filter Kategori ATR -->
-              <div class="sm:w-52">
+              <div class="sm:w-56">
                 <select id="filterDashboardCategory" onchange="onFilterDashboardChange()" class="w-full py-2 px-3 text-xs rounded-xl border border-slate-200 bg-white text-slate-700 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 transition">
                   <option value="all">Semua Karyawan</option>
-                  <option value="below">Below Standard: ATR &lt;98%</option>
-                  <option value="within">Within Standard: ATR &ge;98%</option>
+                  <option value="below">Below Standard (ATR &lt; 98%)</option>
+                  <option value="within">Within Standard (ATR &ge; 98%)</option>
                 </select>
               </div>
+
+              <!-- Tombol Reset Filter -->
+              <button type="button" id="btnResetDashboardFilter" onclick="resetDashboardFilters()" class="hidden px-3 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-xl transition whitespace-nowrap">
+                Reset Filter
+              </button>
             </div>
 
             <!-- Info Jumlah Hasil -->
@@ -443,6 +448,7 @@
             <option value="">Semua Status Rasio</option>
             <option value="Below Standard">Below Standard (&lt;98% Merah)</option>
             <option value="Within Standard">Within Standard (&ge;98% Hijau)</option>
+            <option value="Belum Ada Data">Belum Ada Data (N/A)</option>
           </select>
 
           <!-- Cari Pegawai -->
@@ -1565,10 +1571,10 @@
     }
 
     function renderEmptyDashboardState(msg) {
-      var kpiTotal = document.getElementById("kpiTotalPegawai");
-      var kpiAvg = document.getElementById("kpiAvgRatio");
-      var kpiBelow = document.getElementById("kpiBelowCount");
-      var kpiRaport = document.getElementById("kpiTotalRaport");
+      var kpiTotal = document.getElementById("statTotalKaryawan");
+      var kpiAvg = document.getElementById("statAvgRatio");
+      var kpiBelow = document.getElementById("statKritisCount");
+      var kpiRaport = document.getElementById("statTotalRaport");
       if (kpiTotal) kpiTotal.innerText = "-";
       if (kpiAvg) kpiAvg.innerText = "-%";
       if (kpiBelow) kpiBelow.innerText = "-";
@@ -1649,12 +1655,21 @@
           if (d.karyawanLookup && d.karyawanLookup.length > 0) {
             appState.karyawanLookup = d.karyawanLookup;
             d.karyawanLookup.forEach(function(k) {
+              var cleanId = normalizeNik(k.id);
               appState.karyawanMap[k.id] = k;
+              if (cleanId) appState.karyawanMap[cleanId] = k;
             });
           }
           appState.loadedTabs.dashboard = true;
           populateDropdowns();
           renderDashboard();
+
+          // Fallback sinkronisasi penuh: jika backend Apps Script belum mengirim allAbsensi pada payload dashboard,
+          // ambil dataset attendance penuh periode berjalan di latar belakang agar Global Search tetap mencakup ATR >= 98%.
+          if (d.summary && d.summary.hasAttendanceData && (!d.allAbsensi || d.allAbsensi.length === 0) && !appState.loadedTabs.absensi) {
+            ensureFullPeriodAttendanceLoaded(appState.selectedPeriode);
+          }
+
           if (callback) callback();
           if (isRefresh) showToast("Data dashboard berhasil disinkronkan dari Google Spreadsheet!", "success");
         } else {
@@ -1912,33 +1927,271 @@
       }
     }
 
+    function normalizeNik(id) {
+      if (id === undefined || id === null) return "";
+      return String(id).trim().toUpperCase();
+    }
+
+    function escapeHtml(str) {
+      if (str === undefined || str === null) return "";
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function escapeJsStr(str) {
+      if (str === undefined || str === null) return "";
+      return String(str).replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+    }
+
+    function sanitizeDeptName(raw) {
+      var val = (raw === undefined || raw === null) ? "" : String(raw).trim();
+      if (!val || val === "-" || val.toLowerCase() === "null" || val.toLowerCase() === "undefined") {
+        return "";
+      }
+      return val;
+    }
+
+    function isValidAttendanceDenominator(a) {
+      if (!a) return false;
+      var hk = parseInt(a.hariKerja, 10) || 0;
+      if (hk <= 0) return false;
+      if (a.ratio === null || a.ratio === undefined || a.ratio === "") return false;
+      var rNum = parseFloat(a.ratio);
+      return !isNaN(rNum);
+    }
+
     /**
-     * Render Baris Tabel Daftar Attendance Ratio Karyawan
-     * Mendukung multi-filter (Pencarian Nama/NIK, Departemen, Kategori ATR)
+     * Sinkronisasi latar belakang jika backend GAS lama belum menyertakan allAbsensi di payload dashboard
+     */
+    var _bgAttendanceFetchPeriod = "";
+    async function ensureFullPeriodAttendanceLoaded(targetPeriod) {
+      if (!targetPeriod || _bgAttendanceFetchPeriod === targetPeriod) return;
+      _bgAttendanceFetchPeriod = targetPeriod;
+      try {
+        var res = await callApi("attendance", {
+          params: { periode: targetPeriod }
+        });
+        if (res && res.success && Array.isArray(res.data)) {
+          appState.absensi = res.data;
+          appState.loadedTabs.absensi = true;
+          if (appState.selectedPeriode === targetPeriod && appState.activeTab === "dashboard") {
+            var masterRows = buildDashboardMasterList();
+            populateDashboardDeptFilter(masterRows);
+            onFilterDashboardChange();
+          }
+        }
+      } catch (e) {
+        console.warn("Background attendance fallback notice:", e);
+      } finally {
+        _bgAttendanceFetchPeriod = "";
+      }
+    }
+
+    /**
+     * Membangun dataset gabungan MENYELURUH (100% DataKaryawan + LogAbsensi periode terpilih)
+     * Menghubungkan seluruh record berdasarkan unique identifier NIK (karyawanId).
+     */
+    function buildDashboardMasterList() {
+      var d = appState.dashboardData || {};
+      var absMap = {};
+
+      function registerAbsList(arr) {
+        if (!Array.isArray(arr)) return;
+        for (var i = 0; i < arr.length; i++) {
+          var item = arr[i];
+          if (!item || !item.karyawanId) continue;
+          var key = normalizeNik(item.karyawanId);
+          if (!key) continue;
+          // Utamakan record dengan data presensi valid (hariKerja > 0) jika ada duplikat sumber
+          if (!absMap[key] || (parseInt(item.hariKerja, 10) > 0 && !(parseInt(absMap[key].hariKerja, 10) > 0))) {
+            absMap[key] = item;
+          }
+        }
+      }
+
+      // 1. Kumpulkan seluruh data absensi periode aktif dari berbagai sumber
+      if (d.allAbsensi && d.allAbsensi.length > 0) {
+        registerAbsList(d.allAbsensi);
+      }
+      if (appState.absensi && appState.absensi.length > 0) {
+        var periodAbs = appState.absensi.filter(function(a) {
+          var aKey = a.periodeKey || a.periode;
+          return !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
+        });
+        registerAbsList(periodAbs);
+      }
+      if (d.belowStandard && d.belowStandard.length > 0) {
+        registerAbsList(d.belowStandard);
+      }
+
+      // 2. Bangun daftar karyawan menyeluruh dari master DataKaryawan (karyawan penuh + karyawanLookup)
+      var empSources = [];
+      if (appState.karyawan && appState.karyawan.length > 0) {
+        empSources = empSources.concat(appState.karyawan);
+      }
+      if (d.karyawanLookup && d.karyawanLookup.length > 0) {
+        empSources = empSources.concat(d.karyawanLookup);
+      }
+
+      var merged = [];
+      var seenNiks = {};
+
+      for (var kIdx = 0; kIdx < empSources.length; kIdx++) {
+        var k = empSources[kIdx];
+        if (!k || !k.id) continue;
+        var nikKey = normalizeNik(k.id);
+        if (!nikKey || seenNiks[nikKey]) continue;
+        seenNiks[nikKey] = true;
+
+        var abs = absMap[nikKey];
+        if (abs) {
+          merged.push({
+            karyawanId: String(k.id).trim(),
+            nama: abs.nama || k.nama || "Pegawai",
+            departemen: sanitizeDeptName(k.departemen || abs.departemen) || "Umum",
+            jabatan: k.jabatan || abs.jabatan || "-",
+            periode: abs.periode || appState.selectedPeriode,
+            hariKerja: parseInt(abs.hariKerja, 10) || 0,
+            hadir: parseInt(abs.hadir, 10) || 0,
+            off: parseInt(abs.off, 10) || 0,
+            cuti: parseInt(abs.cuti, 10) || 0,
+            sakit: parseInt(abs.sakit, 10) || 0,
+            izin: parseInt(abs.izin, 10) || 0,
+            alpa: parseInt(abs.alpa, 10) || 0,
+            ratio: abs.ratio,
+            statusRasio: abs.statusRasio || "",
+            dataAnomaly: abs.dataAnomaly || "",
+            catatan: abs.catatan || ""
+          });
+        } else {
+          // Pegawai dari DataKaryawan yang belum memiliki catatan absensi pada periode terpilih
+          merged.push({
+            karyawanId: String(k.id).trim(),
+            nama: k.nama || "Pegawai",
+            departemen: sanitizeDeptName(k.departemen) || "Umum",
+            jabatan: k.jabatan || "-",
+            periode: appState.selectedPeriode,
+            hariKerja: 0,
+            hadir: 0,
+            off: 0,
+            cuti: 0,
+            sakit: 0,
+            izin: 0,
+            alpa: 0,
+            ratio: null,
+            statusRasio: "Belum Ada Data",
+            dataAnomaly: "",
+            catatan: ""
+          });
+        }
+      }
+
+      // 3. Tambahkan baris LogAbsensi yang belum tercantum di DataKaryawan (jika ada)
+      for (var absKey in absMap) {
+        if (!seenNiks[absKey]) {
+          var aExtra = absMap[absKey];
+          seenNiks[absKey] = true;
+          merged.push({
+            karyawanId: String(aExtra.karyawanId).trim(),
+            nama: aExtra.nama || "Pegawai",
+            departemen: sanitizeDeptName(aExtra.departemen) || "Umum",
+            jabatan: aExtra.jabatan || "-",
+            periode: aExtra.periode || appState.selectedPeriode,
+            hariKerja: parseInt(aExtra.hariKerja, 10) || 0,
+            hadir: parseInt(aExtra.hadir, 10) || 0,
+            off: parseInt(aExtra.off, 10) || 0,
+            cuti: parseInt(aExtra.cuti, 10) || 0,
+            sakit: parseInt(aExtra.sakit, 10) || 0,
+            izin: parseInt(aExtra.izin, 10) || 0,
+            alpa: parseInt(aExtra.alpa, 10) || 0,
+            ratio: aExtra.ratio,
+            statusRasio: aExtra.statusRasio || "",
+            dataAnomaly: aExtra.dataAnomaly || "",
+            catatan: aExtra.catatan || ""
+          });
+        }
+      }
+
+      return merged;
+    }
+
+    /**
+     * Memperbarui Judul & Subjudul Panel sesuai Mode (Default Top 5 vs Pencarian/Filter Aktif)
+     */
+    function updateDashboardPanelHeader(isFilterActive) {
+      var titleEl = document.getElementById("dashboardTableTitle");
+      var subEl = document.getElementById("dashboardTableSubtitle");
+      var badgeEl = document.getElementById("dashboardStatusBadge");
+      var resetBtn = document.getElementById("btnResetDashboardFilter");
+
+      if (isFilterActive) {
+        if (titleEl) titleEl.innerText = "Daftar Attendance Ratio Karyawan";
+        if (subEl) subEl.innerText = "Hasil pencarian & filter menyeluruh dari seluruh database DataKaryawan & LogAbsensi periode berjalan";
+        if (badgeEl) {
+          badgeEl.innerText = "Pencarian Global Aktif";
+          badgeEl.className = "text-xs font-semibold bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1 rounded-full self-start sm:self-auto";
+        }
+        if (resetBtn) resetBtn.classList.remove("hidden");
+      } else {
+        if (titleEl) titleEl.innerText = "Top 5 Lowest Attendance Ratio";
+        if (subEl) subEl.innerText = "Menampilkan 5 karyawan dengan Attendance Ratio terendah kategori Below Standard (<98%). Gunakan pencarian/filter untuk mencari seluruh karyawan.";
+        if (badgeEl) {
+          badgeEl.innerText = "Prioritas Top 5 Lowest ATR";
+          badgeEl.className = "text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1 rounded-full self-start sm:self-auto";
+        }
+        if (resetBtn) resetBtn.classList.add("hidden");
+      }
+    }
+
+    function resetDashboardFilters() {
+      var searchEl = document.getElementById("searchDashboardKritis");
+      var deptEl = document.getElementById("filterDashboardDept");
+      var catEl = document.getElementById("filterDashboardCategory");
+      if (searchEl) searchEl.value = "";
+      if (deptEl) deptEl.value = "";
+      if (catEl) catEl.value = "all";
+      onFilterDashboardChange();
+    }
+
+    /**
+     * Render Baris Tabel Top 5 Lowest ATR / Daftar Attendance Ratio Karyawan
+     * Mendukung multi-filter global (Pencarian Nama/NIK, Departemen, Kategori ATR) & Validasi 0/0 Hari Kerja
      */
     function renderDashboardAttendanceRows(rowsToDisplay, totalAll, totalBelow, isFilterActive) {
       var tbodyKritis = document.getElementById("tbodyKritisList");
       var infoCount = document.getElementById("belowStandardCountInfo");
       if (!tbodyKritis) return;
 
-      var d = appState.dashboardData;
-      var hasData = d && d.summary && (d.summary.hasAttendanceData !== false) && (d.summary.validLogCount !== 0);
+      updateDashboardPanelHeader(isFilterActive);
 
-      if (!hasData) {
+      var d = appState.dashboardData;
+      var hasAttendanceData = d && d.summary && (d.summary.hasAttendanceData !== false) && (d.summary.validLogCount !== 0);
+
+      if (!isFilterActive && !hasAttendanceData) {
         if (infoCount) infoCount.innerText = "";
-        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-amber-600 font-medium bg-amber-50/50 rounded-xl">Belum ada data presensi yang tercatat pada periode ' + (appState.selectedPeriode || "") + '. Silakan pilih periode lain atau catat presensi baru.</td></tr>';
+        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-amber-600 font-medium bg-amber-50/50 rounded-xl">Belum ada data presensi yang tercatat pada periode ' + escapeHtml(appState.selectedPeriode || "") + '. Gunakan pencarian di atas untuk mencari pegawai atau pilih periode lain.</td></tr>';
         return;
       }
 
       if (totalAll === 0) {
         if (infoCount) infoCount.innerText = "";
-        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada data karyawan pada periode ' + (appState.selectedPeriode || "") + '.</td></tr>';
+        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada data karyawan pada periode ' + escapeHtml(appState.selectedPeriode || "") + '.</td></tr>';
+        return;
+      }
+
+      if (!isFilterActive && totalBelow === 0) {
+        if (infoCount) infoCount.innerText = "0 Below Standard (Total Database: " + totalAll + " karyawan)";
+        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-emerald-700 font-medium bg-emerald-50/40 rounded-xl">Tidak ada pegawai kategori Below Standard (&lt;98%) pada periode ' + escapeHtml(appState.selectedPeriode || "") + '. Gunakan filter untuk melihat seluruh karyawan.</td></tr>';
         return;
       }
 
       if (rowsToDisplay.length === 0) {
         if (infoCount) infoCount.innerText = "Ditemukan 0 karyawan (dari total " + totalAll + " karyawan)";
-        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan yang cocok dengan kriteria filter / pencarian yang dipilih.</td></tr>';
+        tbodyKritis.innerHTML = '<tr><td colspan="7" class="py-6 text-center text-xs text-slate-400">Tidak ada karyawan yang cocok dengan kata kunci atau filter yang dipilih.</td></tr>';
         return;
       }
 
@@ -1947,51 +2200,71 @@
         if (isFilterActive) {
           infoCount.innerText = "Ditemukan " + rowsToDisplay.length + " karyawan (dari total " + totalAll + " karyawan)";
         } else {
-          infoCount.innerText = "Menampilkan " + rowsToDisplay.length + " karyawan (" + totalBelow + " Below Standard, " + (totalAll - totalBelow) + " Within Standard)";
+          infoCount.innerText = "Menampilkan Top " + rowsToDisplay.length + " dari " + totalBelow + " Below Standard (Total Database: " + totalAll + " karyawan)";
         }
       }
 
       var html = rowsToDisplay.map(function(a) {
-        var k = appState.karyawanMap[a.karyawanId] || { nama: a.nama || "Pegawai", id: a.karyawanId, departemen: a.departemen, jabatan: a.jabatan };
-        var ratioVal = typeof a.ratio === 'number' ? a.ratio : (typeof a.ratioNumeric === 'number' ? a.ratioNumeric : parseFloat(a.ratio) || 0);
-        var isBelow = ratioVal < 98.0;
+        var k = appState.karyawanMap[a.karyawanId] || appState.karyawanMap[normalizeNik(a.karyawanId)] || { nama: a.nama || "Pegawai", id: a.karyawanId, departemen: a.departemen, jabatan: a.jabatan };
+        var hasValidAtr = isValidAttendanceDenominator(a);
+        var ratioVal = hasValidAtr ? parseFloat(a.ratio) : null;
+        var isBelow = hasValidAtr && ratioVal < 98.0;
+        var kidEsc = escapeJsStr(a.karyawanId);
 
-        return '<tr class="' + (isBelow ? 'hover:bg-rose-50/30' : 'hover:bg-emerald-50/20') + ' transition">' +
+        // Deteksi anomali 0 hari hadir padahal S/I/A tidak mencakup seluruh hari kerja (frontend safeguard)
+        var anomalyNote = a.dataAnomaly || "";
+        var totalSia = (parseInt(a.sakit, 10) || 0) + (parseInt(a.izin, 10) || 0) + (parseInt(a.alpa, 10) || 0);
+        if (!anomalyNote && (parseInt(a.hariKerja, 10) || 0) > 0 && (parseInt(a.hadir, 10) || 0) === 0 && totalSia < (parseInt(a.hariKerja, 10) || 0)) {
+          var totalNonHadir = totalSia + (parseInt(a.off, 10) || 0) + (parseInt(a.cuti, 10) || 0);
+          anomalyNote = totalNonHadir >= (parseInt(a.hariKerja, 10) || 0) ? "Full OFF/Cuti" : "Perlu Cek Data (0 Hadir, S/I/A < HK)";
+        }
+
+        var atrBadgeHtml = "";
+        if (!hasValidAtr) {
+          atrBadgeHtml = '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-300 shadow-sm" title="Total Hari Kerja = 0 atau belum ada data presensi">' +
+            '<svg class="w-3 h-3 mr-1 text-slate-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>' +
+            'N/A (Belum Ada Data)' +
+          '</span>';
+        } else if (isBelow) {
+          atrBadgeHtml = '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300 shadow-sm">' +
+            '<svg class="w-3 h-3 mr-1 text-rose-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>' +
+            ratioVal.toFixed(0) + '% (Below Standard)' +
+          '</span>';
+        } else {
+          atrBadgeHtml = '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-300 shadow-sm">' +
+            '<svg class="w-3 h-3 mr-1 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>' +
+            ratioVal.toFixed(0) + '% (Within Standard)' +
+          '</span>';
+        }
+
+        return '<tr class="' + (!hasValidAtr ? 'hover:bg-slate-50' : (isBelow ? 'hover:bg-rose-50/30' : 'hover:bg-emerald-50/20')) + ' transition">' +
           '<td class="py-3 px-4">' +
-            '<p class="font-bold text-slate-800">' + (a.nama || k.nama) + '</p>' +
-            '<p class="text-[11px] text-slate-400 font-mono">ID: ' + a.karyawanId + '</p>' +
+            '<p class="font-bold text-slate-800">' + escapeHtml(a.nama || k.nama) + '</p>' +
+            '<p class="text-[11px] text-slate-400 font-mono">NIK: ' + escapeHtml(a.karyawanId) + '</p>' +
           '</td>' +
           '<td class="py-3 px-4 text-xs text-slate-600">' +
-            '<p class="font-medium text-slate-700">' + (a.departemen || k.departemen || '-') + '</p>' +
-            '<p class="text-[11px] text-slate-400">' + (a.jabatan || k.jabatan || '-') + '</p>' +
+            '<p class="font-medium text-slate-700">' + escapeHtml(a.departemen || k.departemen || '-') + '</p>' +
+            '<p class="text-[11px] text-slate-400">' + escapeHtml(a.jabatan || k.jabatan || '-') + '</p>' +
           '</td>' +
-          '<td class="py-3 px-4 text-center text-xs font-semibold text-slate-700">' + a.hadir + ' / ' + a.hariKerja + ' Hari</td>' +
+          '<td class="py-3 px-4 text-center text-xs font-semibold text-slate-700">' +
+            '<span>' + (parseInt(a.hadir, 10) || 0) + ' / ' + (parseInt(a.hariKerja, 10) || 0) + ' Hari</span>' +
+            (anomalyNote ? '<p class="text-[10px] text-amber-600 font-medium mt-0.5">' + escapeHtml(anomalyNote) + '</p>' : '') +
+          '</td>' +
           '<td class="py-3 px-4 text-center text-xs">' +
-            '<span class="text-amber-600 font-medium">S: ' + a.sakit + '</span> | ' +
-            '<span class="text-blue-600 font-medium">I: ' + a.izin + '</span> | ' +
-            '<span class="' + (a.alpa > 0 ? 'text-rose-600 font-bold' : 'text-slate-500 font-medium') + '">A: ' + a.alpa + '</span>' +
+            '<span class="text-amber-600 font-medium">S: ' + (parseInt(a.sakit, 10) || 0) + '</span> | ' +
+            '<span class="text-blue-600 font-medium">I: ' + (parseInt(a.izin, 10) || 0) + '</span> | ' +
+            '<span class="' + ((parseInt(a.alpa, 10) || 0) > 0 ? 'text-rose-600 font-bold' : 'text-slate-500 font-medium') + '">A: ' + (parseInt(a.alpa, 10) || 0) + '</span>' +
           '</td>' +
-          '<td class="py-3 px-4 text-center">' +
-            (isBelow 
-              ? '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-700 border border-rose-300 shadow-sm">' +
-                  '<svg class="w-3 h-3 mr-1 text-rose-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>' +
-                  ratioVal.toFixed(0) + '% (Below Standard)' +
-                '</span>'
-              : '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-700 border border-emerald-300 shadow-sm">' +
-                  '<svg class="w-3 h-3 mr-1 text-emerald-600" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>' +
-                  ratioVal.toFixed(0) + '% (Within Standard)' +
-                '</span>'
-            ) +
-          '</td>' +
+          '<td class="py-3 px-4 text-center">' + atrBadgeHtml + '</td>' +
           '<td class="py-3 px-4 text-center text-xs text-slate-600 font-medium">' +
-            (a.catatan ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">' + a.catatan + '</span>' : '-') +
+            (a.catatan ? '<span class="px-2 py-0.5 rounded bg-slate-100 text-slate-700">' + escapeHtml(a.catatan) + '</span>' : '-') +
           '</td>' +
           '<td class="py-3 px-4 text-center">' +
             '<div class="flex items-center justify-center space-x-2">' +
-              '<button onclick="quickActionRaport(\'' + a.karyawanId + '\')" class="' + (isBelow ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700') + ' text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-sm transition">' +
+              '<button onclick="quickActionRaport(\'' + kidEsc + '\')" class="' + (isBelow ? 'bg-rose-600 hover:bg-rose-700 text-white' : 'bg-slate-100 hover:bg-slate-200 text-slate-700') + ' text-[11px] font-semibold px-2.5 py-1 rounded-lg shadow-sm transition">' +
                 '+ Buat Raport' +
               '</button>' +
-              '<button onclick="exportPdfRaport(\'' + a.karyawanId + '\')" class="' + (isBelow ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200') + ' text-[11px] font-semibold px-2 py-1 rounded-lg transition" title="Export PDF Raport">' +
+              '<button onclick="exportPdfRaport(\'' + kidEsc + '\')" class="' + (!hasValidAtr ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : (isBelow ? 'bg-slate-100 hover:bg-slate-200 text-slate-700' : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200')) + ' text-[11px] font-semibold px-2 py-1 rounded-lg transition" title="Export PDF Raport">' +
                 'Raport PDF' +
               '</button>' +
             '</div>' +
@@ -2003,18 +2276,17 @@
     }
 
     /**
-     * Mengisi dropdown filter departemen pada dashboard secara dinamis
+     * Mengisi dropdown filter departemen pada dashboard secara dinamis dari SELURUH database karyawan
      */
-    function populateDashboardDeptFilter(allRows) {
+    function populateDashboardDeptFilter(masterRows) {
       var selectDept = document.getElementById("filterDashboardDept");
       if (!selectDept) return;
       var curVal = selectDept.value;
 
       var deptSet = {};
-      allRows.forEach(function(a) {
-        var k = appState.karyawanMap[a.karyawanId] || {};
-        var dept = (a.departemen || k.departemen || "").trim();
-        if (dept && dept !== "-" && dept.toLowerCase() !== "null" && dept.toLowerCase() !== "undefined") {
+      (masterRows || []).forEach(function(a) {
+        var dept = sanitizeDeptName(a.departemen);
+        if (dept) {
           deptSet[dept] = true;
         }
       });
@@ -2022,25 +2294,18 @@
       var deptList = Object.keys(deptSet).sort();
       var opts = '<option value="">Semua Departemen</option>';
       deptList.forEach(function(dName) {
-        opts += '<option value="' + dName + '"' + (dName === curVal ? ' selected' : '') + '>' + dName + '</option>';
+        opts += '<option value="' + escapeHtml(dName) + '"' + (dName === curVal ? ' selected' : '') + '>' + escapeHtml(dName) + '</option>';
       });
       selectDept.innerHTML = opts;
     }
 
     /**
-     * Handler Multi-Filter Dashboard (Nama/NIK, Departemen, Kategori ATR)
+     * Handler Multi-Filter Global Dashboard (Nama/NIK Global, Departemen, Kategori ATR)
+     * Default tanpa filter -> Top 5 Lowest Attendance Ratio (Below Standard ascending)
+     * Saat pencarian / filter aktif -> Menampilkan SELURUH hasil yang cocok dari DataKaryawan + LogAbsensi
      */
     function onFilterDashboardChange() {
-      var d = appState.dashboardData;
-      var allRows = (d && d.allAbsensi && d.allAbsensi.length > 0) ? d.allAbsensi : ((d && d.belowStandard) ? d.belowStandard : []);
-
-      // Fallback ke appState.absensi jika allRows kosong
-      if ((!allRows || allRows.length === 0) && appState.absensi && appState.absensi.length > 0) {
-        allRows = appState.absensi.filter(function(a) {
-          var aKey = a.periodeKey || a.periode;
-          return !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
-        });
-      }
+      var masterRows = buildDashboardMasterList();
 
       var searchEl = document.getElementById("searchDashboardKritis");
       var deptEl = document.getElementById("filterDashboardDept");
@@ -2048,33 +2313,47 @@
 
       var searchVal = searchEl ? searchEl.value.toLowerCase().trim() : "";
       var deptVal = deptEl ? deptEl.value : "";
-      var catVal = catEl ? catEl.value : "all";
+      var catVal = (catEl && catEl.value) ? catEl.value : "all";
 
       var isFilterActive = (searchVal !== "" || deptVal !== "" || catVal !== "all");
 
-      var totalBelow = 0;
-      allRows.forEach(function(a) {
-        var rVal = typeof a.ratio === 'number' ? a.ratio : (typeof a.ratioNumeric === 'number' ? a.ratioNumeric : parseFloat(a.ratio) || 0);
-        if (rVal < 98.0) totalBelow++;
+      // Kumpulkan kategori Below Standard yang valid (denominator Hari Kerja > 0 dan ATR < 98%)
+      var validBelowRows = masterRows.filter(function(a) {
+        return isValidAttendanceDenominator(a) && parseFloat(a.ratio) < 98.0;
       });
+      var totalBelow = validBelowRows.length;
 
-      var filtered = allRows.filter(function(a) {
-        var k = appState.karyawanMap[a.karyawanId] || {};
-        var rVal = typeof a.ratio === 'number' ? a.ratio : (typeof a.ratioNumeric === 'number' ? a.ratioNumeric : parseFloat(a.ratio) || 0);
-        var isUnder = rVal < 98.0;
+      // Kondisi Default (Tanpa pencarian atau filter aktif): Top 5 Lowest Attendance Ratio (ascending)
+      if (!isFilterActive) {
+        var sortedBelow = validBelowRows.slice().sort(function(x, y) {
+          var rx = parseFloat(x.ratio);
+          var ry = parseFloat(y.ratio);
+          if (rx !== ry) return rx - ry;
+          if ((y.alpa || 0) !== (x.alpa || 0)) return (y.alpa || 0) - (x.alpa || 0);
+          return String(x.nama || "").localeCompare(String(y.nama || ""));
+        });
+        var top5 = sortedBelow.slice(0, 5);
+        renderDashboardAttendanceRows(top5, masterRows.length, totalBelow, false);
+        return;
+      }
 
-        // Filter Kategori ATR
-        if (catVal === "below" && !isUnder) return false;
-        if (catVal === "within" && isUnder) return false;
+      // Kondisi Pencarian / Filter Aktif: Cari ke SELURUH dataset DataKaryawan + LogAbsensi tanpa batasan 5 baris
+      var filtered = masterRows.filter(function(a) {
+        var hasValidAtr = isValidAttendanceDenominator(a);
+        var rVal = hasValidAtr ? parseFloat(a.ratio) : null;
+
+        // Filter Status ATR
+        if (catVal === "below" && !(hasValidAtr && rVal < 98.0)) return false;
+        if (catVal === "within" && !(hasValidAtr && rVal >= 98.0)) return false;
 
         // Filter Departemen
-        var rowDept = (a.departemen || k.departemen || "").trim();
+        var rowDept = sanitizeDeptName(a.departemen);
         if (deptVal && rowDept !== deptVal) return false;
 
-        // Filter Pencarian Nama / NIK
+        // Filter Pencarian Nama / NIK (Case-Insensitive, mendukung pencarian sebagian)
         if (searchVal) {
-          var nama = (a.nama || k.nama || "").toLowerCase();
-          var idStr = (a.karyawanId || "").toLowerCase();
+          var nama = String(a.nama || "").toLowerCase();
+          var idStr = String(a.karyawanId || "").toLowerCase();
           if (nama.indexOf(searchVal) === -1 && idStr.indexOf(searchVal) === -1) {
             return false;
           }
@@ -2083,7 +2362,26 @@
         return true;
       });
 
-      renderDashboardAttendanceRows(filtered, allRows.length, totalBelow, isFilterActive);
+      // Urutkan hasil pencarian: exact NIK match lebih dulu (jika mencari), lalu ATR ascending (N/A di akhir), lalu Nama
+      filtered.sort(function(x, y) {
+        if (searchVal) {
+          var xExact = String(x.karyawanId || "").toLowerCase() === searchVal ? 0 : 1;
+          var yExact = String(y.karyawanId || "").toLowerCase() === searchVal ? 0 : 1;
+          if (xExact !== yExact) return xExact - yExact;
+        }
+        var xValid = isValidAttendanceDenominator(x);
+        var yValid = isValidAttendanceDenominator(y);
+        if (xValid && !yValid) return -1;
+        if (!xValid && yValid) return 1;
+        if (xValid && yValid) {
+          var rx = parseFloat(x.ratio);
+          var ry = parseFloat(y.ratio);
+          if (rx !== ry) return rx - ry;
+        }
+        return String(x.nama || "").localeCompare(String(y.nama || ""));
+      });
+
+      renderDashboardAttendanceRows(filtered, masterRows.length, totalBelow, true);
     }
 
     // Alias kompatibilitas
@@ -2095,25 +2393,19 @@
     function renderDashboard() {
       var d = appState.dashboardData;
       if (d && d.summary) {
+        // Summary KPI selalu berbasis keseluruhan data periode terpilih (BUKAN Top 5 atau hasil filter)
         document.getElementById("statTotalKaryawan").innerText = d.summary.totalKaryawan;
         document.getElementById("statAvgRatio").innerText = d.summary.avgRatio + "%";
-        // Card KPI tetap menampilkan TOTAL SELURUH pegawai Below Standard
         document.getElementById("statKritisCount").innerText = d.summary.countKritis;
         document.getElementById("statTotalRaport").innerText = d.summary.totalRaport;
       }
 
-      var allRows = (d && d.allAbsensi && d.allAbsensi.length > 0) ? d.allAbsensi : ((d && d.belowStandard) ? d.belowStandard : []);
-      if ((!allRows || allRows.length === 0) && appState.absensi && appState.absensi.length > 0) {
-        allRows = appState.absensi.filter(function(a) {
-          var aKey = a.periodeKey || a.periode;
-          return !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
-        });
-      }
+      var masterRows = buildDashboardMasterList();
 
-      // Populate filter dropdown departemen
-      populateDashboardDeptFilter(allRows);
+      // Populate filter dropdown departemen dari seluruh database
+      populateDashboardDeptFilter(masterRows);
 
-      // Jalankan filter/search dashboard
+      // Jalankan filter / render Top 5 default
       onFilterDashboardChange();
 
       // Render Ringkasan Departemen (Hanya departemen valid dengan count > 0)
@@ -2123,8 +2415,8 @@
       // Filter eliminasi departemen kosong atau jumlah pegawai 0
       var cleanDeptList = deptList.filter(function(dInfo) {
         if (!dInfo) return false;
-        var name = (dInfo.name || "").trim();
-        if (!name || name === "-" || name.toLowerCase() === "null" || name.toLowerCase() === "undefined") return false;
+        var name = sanitizeDeptName(dInfo.name);
+        if (!name) return false;
         var count = parseInt(dInfo.count, 10) || 0;
         return count > 0;
       });
@@ -2134,7 +2426,7 @@
       } else {
         var deptHtml = cleanDeptList.map(function(dInfo) {
           return '<tr class="hover:bg-slate-50 transition">' +
-            '<td class="py-3 px-4 font-semibold text-slate-800">' + dInfo.name + '</td>' +
+            '<td class="py-3 px-4 font-semibold text-slate-800">' + escapeHtml(dInfo.name) + '</td>' +
             '<td class="py-3 px-4 text-center text-slate-600">' + dInfo.count + ' Pegawai</td>' +
             '<td class="py-3 px-4 text-center text-slate-600">' + dInfo.avgHadir + ' Hari</td>' +
             '<td class="py-3 px-4 text-center font-bold ' + (dInfo.isUnder ? 'text-rose-600' : 'text-emerald-600') + '">' + dInfo.avgRatio + '%</td>' +
@@ -2173,45 +2465,51 @@
       var tbody = document.getElementById("tbodyAbsensi");
 
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="13" class="py-8 text-center text-xs text-slate-400">Belum ada data presensi untuk filter atau periode terpilih (' + (appState.selectedPeriode || "") + ').</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="13" class="py-8 text-center text-xs text-slate-400">Belum ada data presensi untuk filter atau periode terpilih (' + escapeHtml(appState.selectedPeriode || "") + ').</td></tr>';
         return;
       }
 
       var rowsHtml = filtered.map(function(a) {
-        var ratioVal = typeof a.ratio === 'number' ? a.ratio : parseFloat(a.ratio) || 0;
-        var isBelow = a.statusRasio === "Below Standard" || ratioVal < 98.0;
+        var hasValidAtr = isValidAttendanceDenominator(a);
+        var ratioVal = hasValidAtr ? parseFloat(a.ratio) : null;
+        var isBelow = hasValidAtr && ratioVal < 98.0;
+        var kidEsc = escapeJsStr(a.karyawanId);
 
         return '<tr class="hover:bg-slate-50 transition">' +
           '<td class="py-3.5 px-4">' +
-            '<p class="font-bold text-slate-800">' + a.nama + '</p>' +
-            '<p class="text-[11px] text-slate-400 font-mono">ID: ' + a.karyawanId + '</p>' +
+            '<p class="font-bold text-slate-800">' + escapeHtml(a.nama) + '</p>' +
+            '<p class="text-[11px] text-slate-400 font-mono">NIK: ' + escapeHtml(a.karyawanId) + '</p>' +
           '</td>' +
           '<td class="py-3.5 px-3 text-xs text-slate-600">' +
-            '<p class="font-medium text-slate-700">' + a.departemen + '</p>' +
-            '<p class="text-[11px] text-slate-400">' + a.jabatan + '</p>' +
+            '<p class="font-medium text-slate-700">' + escapeHtml(a.departemen) + '</p>' +
+            '<p class="text-[11px] text-slate-400">' + escapeHtml(a.jabatan) + '</p>' +
           '</td>' +
-          '<td class="py-3.5 px-2 text-center text-xs font-semibold text-slate-700">' + a.hariKerja + '</td>' +
-          '<td class="py-3.5 px-2 text-center text-xs font-semibold text-emerald-700">' + a.hadir + '</td>' +
+          '<td class="py-3.5 px-2 text-center text-xs font-semibold text-slate-700">' + (parseInt(a.hariKerja, 10) || 0) + '</td>' +
+          '<td class="py-3.5 px-2 text-center text-xs font-semibold text-emerald-700">' + (parseInt(a.hadir, 10) || 0) + '</td>' +
           '<td class="py-3.5 px-2 text-center text-xs text-slate-600 font-medium">' + (a.off !== undefined ? a.off : 0) + '</td>' +
           '<td class="py-3.5 px-2 text-center text-xs text-sky-600 font-medium">' + (a.cuti !== undefined ? a.cuti : 0) + '</td>' +
-          '<td class="py-3.5 px-2 text-center text-xs text-amber-600 font-medium">' + a.sakit + '</td>' +
-          '<td class="py-3.5 px-2 text-center text-xs text-blue-600 font-medium">' + a.izin + '</td>' +
-          '<td class="py-3.5 px-2 text-center text-xs font-bold text-rose-600">' + a.alpa + '</td>' +
+          '<td class="py-3.5 px-2 text-center text-xs text-amber-600 font-medium">' + (parseInt(a.sakit, 10) || 0) + '</td>' +
+          '<td class="py-3.5 px-2 text-center text-xs text-blue-600 font-medium">' + (parseInt(a.izin, 10) || 0) + '</td>' +
+          '<td class="py-3.5 px-2 text-center text-xs font-bold text-rose-600">' + (parseInt(a.alpa, 10) || 0) + '</td>' +
           '<td class="py-3.5 px-3 text-center">' +
-            '<span class="font-bold ' + (isBelow ? 'text-rose-600' : 'text-emerald-600') + '">' + ratioVal.toFixed(0) + '%</span>' +
+            (hasValidAtr
+              ? '<span class="font-bold ' + (isBelow ? 'text-rose-600' : 'text-emerald-600') + '">' + ratioVal.toFixed(0) + '%</span>'
+              : '<span class="font-bold text-slate-500">N/A</span>') +
           '</td>' +
           '<td class="py-3.5 px-3 text-center">' +
-            (isBelow 
-              ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-300">Below Standard</span>'
-              : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">Within Standard</span>') +
+            (!hasValidAtr
+              ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-300">Belum Ada Data</span>'
+              : (isBelow 
+                ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-700 border border-rose-300">Below Standard</span>'
+                : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-700 border border-emerald-300">Within Standard</span>')) +
           '</td>' +
-          '<td class="py-3.5 px-3 text-xs text-slate-600 font-medium max-w-xs truncate" title="' + (a.catatan || '-') + '">' + (a.catatan || '-') + '</td>' +
+          '<td class="py-3.5 px-3 text-xs text-slate-600 font-medium max-w-xs truncate" title="' + escapeHtml(a.catatan || '-') + '">' + escapeHtml(a.catatan || '-') + '</td>' +
           '<td class="py-3.5 px-3 text-center">' +
             '<div class="flex items-center justify-center space-x-1.5">' +
-              '<button onclick="exportPdfRaport(\'' + a.karyawanId + '\')" class="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Export PDF Raport Karyawan">' +
+              '<button onclick="exportPdfRaport(\'' + kidEsc + '\')" class="p-1.5 text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 rounded-lg transition" title="Export PDF Raport Karyawan">' +
                 '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>' +
               '</button>' +
-              '<button onclick="editAbsensi(\'' + a.karyawanId + '\')" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit Presensi">' +
+              '<button onclick="editAbsensi(\'' + kidEsc + '\')" class="p-1.5 text-slate-500 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition" title="Edit Presensi">' +
                 '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>' +
               '</button>' +
             '</div>' +
@@ -2231,7 +2529,7 @@
       var filterJ = document.getElementById("filterRaportJenis").value;
 
       var filtered = appState.raport.filter(function(r) {
-        var matchK = !filterK || r.karyawanId === filterK;
+        var matchK = !filterK || normalizeNik(r.karyawanId) === normalizeNik(filterK);
         var matchJ = !filterJ || r.jenis === filterJ;
         return matchK && matchJ;
       });
@@ -2349,22 +2647,78 @@
 
     /**
      * MODUL CETAK & EXPORT PDF RAPORT KARYAWAN INDIVIDUAL (A4 PORTRAIT)
-     * Menggunakan O(1) Instant Lookup & Rendering Bersih
+     * Menghubungkan NIK ke DataKaryawan, LogAbsensi periode terpilih, dan RaportKaryawan secara real-time.
      */
-    function exportPdfRaport(karyawanId) {
-      var k = appState.karyawanMap[karyawanId];
+    async function exportPdfRaport(karyawanId) {
+      var targetNik = normalizeNik(karyawanId);
+
+      // Pastikan data master karyawan, raport, dan absensi periode termuat jika user langsung cetak dari Dashboard
+      var fetchTasks = [];
+      if (!appState.loadedTabs.karyawan) {
+        fetchTasks.push(
+          callApi("employees").then(function(resK) {
+            if (resK && resK.success && Array.isArray(resK.data)) {
+              appState.karyawan = resK.data;
+              appState.karyawan.forEach(function(item) {
+                appState.karyawanMap[item.id] = item;
+                var nId = normalizeNik(item.id);
+                if (nId) appState.karyawanMap[nId] = item;
+              });
+              appState.loadedTabs.karyawan = true;
+            }
+          }).catch(function(err) { console.warn("Sync employees for PDF:", err); })
+        );
+      }
+      if (!appState.loadedTabs.raport) {
+        fetchTasks.push(
+          callApi("reports").then(function(resR) {
+            if (resR && resR.success && Array.isArray(resR.data)) {
+              appState.raport = resR.data;
+              appState.loadedTabs.raport = true;
+            }
+          }).catch(function(err) { console.warn("Sync reports for PDF:", err); })
+        );
+      }
+      var hasAbsInState = appState.absensi.some(function(a) {
+        var aKey = a.periodeKey || a.periode;
+        return normalizeNik(a.karyawanId) === targetNik &&
+          (!appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode);
+      }) || (appState.dashboardData && Array.isArray(appState.dashboardData.allAbsensi) && appState.dashboardData.allAbsensi.some(function(a) {
+        return normalizeNik(a.karyawanId) === targetNik;
+      }));
+
+      if (!hasAbsInState && !appState.loadedTabs.absensi) {
+        fetchTasks.push(
+          callApi("attendance", { params: { periode: appState.selectedPeriode } }).then(function(resA) {
+            if (resA && resA.success && Array.isArray(resA.data)) {
+              appState.absensi = resA.data;
+              appState.loadedTabs.absensi = true;
+            }
+          }).catch(function(err) { console.warn("Sync attendance for PDF:", err); })
+        );
+      }
+
+      if (fetchTasks.length > 0) {
+        showToast("Menyiapkan dokumen raport karyawan...", "success");
+        await Promise.all(fetchTasks);
+      }
+
+      // Cari profil lengkap karyawan berdasarkan NIK (unique identifier)
+      var k = appState.karyawan.find(function(item) { return normalizeNik(item.id) === targetNik; })
+        || appState.karyawanMap[karyawanId]
+        || appState.karyawanMap[targetNik];
+
+      if (!k && appState.dashboardData && Array.isArray(appState.dashboardData.karyawanLookup)) {
+        k = appState.dashboardData.karyawanLookup.find(function(item) { return normalizeNik(item.id) === targetNik; });
+      }
       if (!k) {
-        var kList = appState.karyawan.find(function(item) { return item.id === karyawanId; });
-        if (kList) {
-          k = kList;
+        var aRef = appState.absensi.find(function(item) { return normalizeNik(item.karyawanId) === targetNik; })
+          || (appState.dashboardData && appState.dashboardData.allAbsensi && appState.dashboardData.allAbsensi.find(function(item) { return normalizeNik(item.karyawanId) === targetNik; }));
+        if (aRef) {
+          k = { id: aRef.karyawanId, nama: aRef.nama, jabatan: aRef.jabatan, departemen: aRef.departemen, status: "Tetap", email: "-", masaKerja: "-", telepon: "-" };
         } else {
-          var aRef = appState.absensi.find(function(item) { return item.karyawanId === karyawanId; });
-          if (aRef) {
-            k = { id: aRef.karyawanId, nama: aRef.nama, jabatan: aRef.jabatan, departemen: aRef.departemen, status: "Tetap", email: "-", masaKerja: "-" };
-          } else {
-            showToast("Data pegawai tidak ditemukan.", "error");
-            return;
-          }
+          showToast("Data pegawai dengan NIK " + karyawanId + " tidak ditemukan.", "error");
+          return;
         }
       }
 
@@ -2372,29 +2726,33 @@
       appState.activeReportEmployee = k;
       appState.activeReportPeriod = appState.selectedPeriode;
 
-      var abs = appState.absensi.find(function(a) { 
-        return a.karyawanId === karyawanId && a.periode === appState.selectedPeriode; 
+      // Ambil data presensi periode terpilih berdasarkan NIK
+      var abs = appState.absensi.find(function(a) {
+        var aKey = a.periodeKey || a.periode;
+        return normalizeNik(a.karyawanId) === targetNik &&
+          (!appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode);
       });
       if (!abs && appState.dashboardData && appState.dashboardData.allAbsensi) {
         abs = appState.dashboardData.allAbsensi.find(function(a) {
-          return a.karyawanId === karyawanId;
+          return normalizeNik(a.karyawanId) === targetNik;
         });
       }
       if (!abs && appState.dashboardData && appState.dashboardData.belowStandard) {
         abs = appState.dashboardData.belowStandard.find(function(a) {
-          return a.karyawanId === karyawanId;
+          return normalizeNik(a.karyawanId) === targetNik;
         });
       }
       if (!abs) {
-        abs = { hariKerja: 31, hadir: 31, off: 0, cuti: 0, sakit: 0, izin: 0, alpa: 0, ratio: 100, statusRasio: "Within Standard", catatan: "-" };
+        abs = { hariKerja: 0, hadir: 0, off: 0, cuti: 0, sakit: 0, izin: 0, alpa: 0, ratio: null, statusRasio: "Belum Ada Data", catatan: "-" };
       }
 
       var kronologiRaport = appState.raport.filter(function(r) {
-        return r.karyawanId === karyawanId;
+        return normalizeNik(r.karyawanId) === targetNik;
       });
 
-      var ratioVal = typeof abs.ratio === 'number' ? abs.ratio : parseFloat(abs.ratio) || 0;
-      var isBelow = abs.statusRasio === "Below Standard" || ratioVal < 98.0;
+      var hasValidAtr = isValidAttendanceDenominator(abs);
+      var ratioVal = hasValidAtr ? parseFloat(abs.ratio) : null;
+      var isBelow = hasValidAtr && ratioVal < 98.0;
 
       var docHtml = '' +
         '<div class="border-b-2 border-slate-900 pb-4 mb-6 flex items-center justify-between gap-4 avoid-break">' +
@@ -2408,7 +2766,7 @@
           '</div>' +
           '<div class="text-right">' +
             '<h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">RAPORT KEDISIPLINAN PEGAWAI</h3>' +
-            '<p class="text-[11px] text-slate-600 font-medium mt-0.5">Periode: ' + appState.selectedPeriode + '</p>' +
+            '<p class="text-[11px] text-slate-600 font-medium mt-0.5">Periode: ' + escapeHtml(appState.selectedPeriode) + '</p>' +
             '<p class="text-[10px] text-slate-400 mt-0.5">Dicetak: ' + new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) + '</p>' +
           '</div>' +
         '</div>' +
@@ -2417,20 +2775,20 @@
         '<div class="mb-6 bg-slate-50 border border-slate-200 rounded-xl p-4 avoid-break">' +
           '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 border-b border-slate-200 pb-1">I. Identitas Pegawai</h3>' +
           '<div class="grid grid-cols-2 gap-y-2 text-xs">' +
-            '<div><span class="text-slate-500">Nama Lengkap:</span> <strong class="text-slate-800">' + k.nama + '</strong></div>' +
-            '<div><span class="text-slate-500">KaryawanID:</span> <strong class="text-slate-800 font-mono">' + k.id + '</strong></div>' +
-            '<div><span class="text-slate-500">Departemen / Divisi:</span> <strong class="text-slate-800">' + k.departemen + '</strong></div>' +
-            '<div><span class="text-slate-500">Jabatan:</span> <strong class="text-slate-800">' + k.jabatan + '</strong></div>' +
-            '<div><span class="text-slate-500">Email Pegawai:</span> <strong class="text-slate-800">' + (k.email || '-') + '</strong></div>' +
-            '<div><span class="text-slate-500">Masa Kerja:</span> <strong class="text-slate-800">' + (k.masaKerja || '-') + '</strong></div>' +
-            '<div><span class="text-slate-500">Status Kepegawaian:</span> <strong class="text-slate-800">' + (k.status || 'Tetap') + '</strong></div>' +
-            '<div><span class="text-slate-500">No. Telepon / WA:</span> <strong class="text-slate-800 font-mono">' + (k.telepon || '-') + '</strong></div>' +
+            '<div><span class="text-slate-500">Nama Lengkap:</span> <strong class="text-slate-800">' + escapeHtml(k.nama) + '</strong></div>' +
+            '<div><span class="text-slate-500">NIK / KaryawanID:</span> <strong class="text-slate-800 font-mono">' + escapeHtml(k.id) + '</strong></div>' +
+            '<div><span class="text-slate-500">Departemen / Divisi:</span> <strong class="text-slate-800">' + escapeHtml(k.departemen || '-') + '</strong></div>' +
+            '<div><span class="text-slate-500">Jabatan:</span> <strong class="text-slate-800">' + escapeHtml(k.jabatan || '-') + '</strong></div>' +
+            '<div><span class="text-slate-500">Email Pegawai:</span> <strong class="text-slate-800">' + escapeHtml(k.email || '-') + '</strong></div>' +
+            '<div><span class="text-slate-500">Masa Kerja:</span> <strong class="text-slate-800">' + escapeHtml(k.masaKerja || '-') + '</strong></div>' +
+            '<div><span class="text-slate-500">Status Kepegawaian:</span> <strong class="text-slate-800">' + escapeHtml(k.status || 'Tetap') + '</strong></div>' +
+            '<div><span class="text-slate-500">No. Telepon / WA:</span> <strong class="text-slate-800 font-mono">' + escapeHtml(k.telepon || '-') + '</strong></div>' +
           '</div>' +
         '</div>' +
 
         '<!-- REKAPITULASI PRESENSI & ATTENDANCE RATIO -->' +
         '<div class="mb-6 avoid-break">' +
-          '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 border-b border-slate-200 pb-1">II. Rekapitulasi Presensi & Attendance Ratio Periode ' + appState.selectedPeriode + '</h3>' +
+          '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 border-b border-slate-200 pb-1">II. Rekapitulasi Presensi & Attendance Ratio Periode ' + escapeHtml(appState.selectedPeriode) + '</h3>' +
           '<table class="w-full text-xs text-left border border-slate-200">' +
             '<thead class="bg-slate-100 border-b border-slate-200">' +
               '<tr>' +
@@ -2447,20 +2805,20 @@
             '</thead>' +
             '<tbody>' +
               '<tr class="border-b border-slate-200 text-center font-medium">' +
-                '<td class="py-3 px-2 border-r border-slate-200">' + abs.hariKerja + ' Hari</td>' +
-                '<td class="py-3 px-2 border-r border-slate-200 text-emerald-700 font-bold">' + abs.hadir + ' Hari</td>' +
+                '<td class="py-3 px-2 border-r border-slate-200">' + (parseInt(abs.hariKerja, 10) || 0) + ' Hari</td>' +
+                '<td class="py-3 px-2 border-r border-slate-200 text-emerald-700 font-bold">' + (parseInt(abs.hadir, 10) || 0) + ' Hari</td>' +
                 '<td class="py-3 px-2 border-r border-slate-200 text-slate-700">' + (abs.off !== undefined ? abs.off : 0) + ' Hari</td>' +
                 '<td class="py-3 px-2 border-r border-slate-200 text-sky-700">' + (abs.cuti !== undefined ? abs.cuti : 0) + ' Hari</td>' +
-                '<td class="py-3 px-2 border-r border-slate-200 text-amber-700">' + abs.sakit + ' Hari</td>' +
-                '<td class="py-3 px-2 border-r border-slate-200 text-blue-700">' + abs.izin + ' Hari</td>' +
-                '<td class="py-3 px-2 border-r border-slate-200 text-rose-700 font-bold">' + abs.alpa + ' Hari</td>' +
-                '<td class="py-3 px-2 border-r border-slate-200 font-bold ' + (isBelow ? 'text-rose-600' : 'text-emerald-600') + '">' +
-                  ratioVal.toFixed(0) + '%' +
+                '<td class="py-3 px-2 border-r border-slate-200 text-amber-700">' + (parseInt(abs.sakit, 10) || 0) + ' Hari</td>' +
+                '<td class="py-3 px-2 border-r border-slate-200 text-blue-700">' + (parseInt(abs.izin, 10) || 0) + ' Hari</td>' +
+                '<td class="py-3 px-2 border-r border-slate-200 text-rose-700 font-bold">' + (parseInt(abs.alpa, 10) || 0) + ' Hari</td>' +
+                '<td class="py-3 px-2 border-r border-slate-200 font-bold ' + (!hasValidAtr ? 'text-slate-500' : (isBelow ? 'text-rose-600' : 'text-emerald-600')) + '">' +
+                  (hasValidAtr ? (ratioVal.toFixed(0) + '%') : 'N/A') +
                 '</td>' +
                 '<td class="py-3 px-2">' +
                   '<span class="inline-block px-2.5 py-1 rounded-full font-bold text-xs ' + 
-                    (isBelow ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-300') + '">' +
-                    (isBelow ? 'Below Standard (<98%)' : 'Within Standard (≥98%)') +
+                    (!hasValidAtr ? 'bg-slate-100 text-slate-600 border border-slate-300' : (isBelow ? 'bg-rose-100 text-rose-800 border border-rose-300' : 'bg-emerald-100 text-emerald-800 border border-emerald-300')) + '">' +
+                    (!hasValidAtr ? 'N/A (Belum Ada Data)' : (isBelow ? 'Below Standard (<98%)' : 'Within Standard (≥98%)')) +
                   '</span>' +
                 '</td>' +
               '</tr>' +
@@ -2474,7 +2832,7 @@
           '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 border-b border-slate-200 pb-1">III. Rekam Jejak Tindakan Disiplin (Konseling, SP & Penarikan Komitmen)</h3>';
 
       if (kronologiRaport.length === 0) {
-        docHtml += '<p class="text-xs text-slate-500 italic bg-slate-50 p-3 rounded-lg border border-slate-200 text-center">Catatan bersih. Belum ada catatan sanksi atau tindakan indisipliner untuk pegawai ini.</p>';
+        docHtml += '<p class="text-xs text-slate-600 font-medium bg-slate-50 p-3.5 rounded-lg border border-slate-200 text-center">Tidak Ada Riwayat Pengelolaan</p>';
       } else {
         docHtml += '<table class="w-full text-xs text-left border border-slate-200">' +
           '<thead class="bg-slate-100 border-b border-slate-200">' +
@@ -2492,11 +2850,11 @@
         kronologiRaport.forEach(function(r, idx) {
           docHtml += '<tr class="border-b border-slate-200 align-top">' +
             '<td class="py-2.5 px-2 border-r border-slate-200 text-center font-bold">' + (idx + 1) + '</td>' +
-            '<td class="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-800">' + r.jenis + '</td>' +
-            '<td class="py-2.5 px-3 border-r border-slate-200 font-medium text-slate-700">' + r.tanggal + '</td>' +
-            '<td class="py-2.5 px-3 border-r border-slate-200 text-slate-600 leading-relaxed font-medium">' + r.alasan + '</td>' +
-            '<td class="py-2.5 px-3 border-r border-slate-200 text-slate-700 leading-relaxed">' + r.komitmen + '</td>' +
-            '<td class="py-2.5 px-3 text-center text-slate-600">' + (r.masaBerlaku || '-') + '</td>' +
+            '<td class="py-2.5 px-3 border-r border-slate-200 font-bold text-slate-800">' + escapeHtml(r.jenis) + '</td>' +
+            '<td class="py-2.5 px-3 border-r border-slate-200 font-medium text-slate-700">' + escapeHtml(r.tanggal) + '</td>' +
+            '<td class="py-2.5 px-3 border-r border-slate-200 text-slate-600 leading-relaxed font-medium">' + escapeHtml(r.alasan) + '</td>' +
+            '<td class="py-2.5 px-3 border-r border-slate-200 text-slate-700 leading-relaxed">' + escapeHtml(r.komitmen) + '</td>' +
+            '<td class="py-2.5 px-3 text-center text-slate-600">' + escapeHtml(r.masaBerlaku || '-') + '</td>' +
           '</tr>';
         });
 
@@ -2598,15 +2956,19 @@
       var hk = parseInt(document.getElementById("formAbsensiHariKerja").value, 10) || 0;
       var h = parseInt(document.getElementById("formAbsensiHadir").value, 10) || 0;
       
-      var ratio = 0;
-      if (hk > 0) {
-        ratio = Math.round(((h / hk) * 100) * 100) / 100;
-      }
-
       var textElem = document.getElementById("liveRatioText");
       var badgeElem = document.getElementById("liveRatioBadge");
       var boxElem = document.getElementById("liveRatioBox");
 
+      if (hk <= 0) {
+        textElem.innerText = "N/A";
+        boxElem.className = "p-3.5 rounded-xl border flex items-center justify-between bg-slate-50 border-slate-300 text-slate-800";
+        badgeElem.className = "text-xs font-bold px-2.5 py-1 rounded-full bg-slate-200 text-slate-700";
+        badgeElem.innerText = "Belum Ada Data (Hari Kerja = 0)";
+        return;
+      }
+
+      var ratio = Math.round(((h / hk) * 100) * 100) / 100;
       textElem.innerText = ratio.toFixed(0) + "%";
 
       if (ratio < 98.0) {
