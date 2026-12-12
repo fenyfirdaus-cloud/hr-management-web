@@ -27,6 +27,8 @@ pnpm-debug.log*
 # Node dependencies
 node_modules/
 
-# Local Scratch & Cache
+# Local Scratch, Preview Dummy & Cache
+preview_dummy.html
+*_dummy.html
 scratch/
 .system_generated/

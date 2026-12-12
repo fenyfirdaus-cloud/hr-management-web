@@ -1,0 +1,12 @@
+# Exclude local preview dummy & non-web files from Vercel production deployment
+preview_dummy.html
+*_dummy.html
+code.gs
+setup.gs
+prd.md
+revisi.md
+ZettBOT.md
+*.md
+scratch/
+.system_generated/
+*.log

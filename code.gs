@@ -13,17 +13,18 @@
  * - Kompatibel dengan Sheet Tarikan Rumus LogAbsensi dari M. Absensi & In - Gaji.id
  */
 
-// Konstanta Pemetaan Kolom (0-based Index) Sesuai Spreadsheet Pengguna
+// Konstanta Pemetaan Kolom Referensi (0-based Index) — Operasi Baca/Tulis Menggunakan Dynamic Header-Based Mapping
 var COL_KARYAWAN = {
   ID: 0,                // Kolom A: KaryawanID
   NAMA: 1,              // Kolom B: NamaLengkap
   JABATAN: 2,           // Kolom C: Jabatan
   DEPARTEMEN: 3,        // Kolom D: Departemen
-  EMAIL: 4,             // Kolom E: Email
-  TELEPON: 5,           // Kolom F: NoTelepon
-  STATUS: 6,            // Kolom G: StatusKaryawan
-  TANGGAL_BERGABUNG: 7, // Kolom H: TanggalBergabung
-  MASA_KERJA: 8         // Kolom I: Masa Kerja
+  GENDER: 4,            // Kolom E: Gender / Jenis Kelamin
+  EMAIL: 5,             // Kolom F: Email
+  TELEPON: 6,           // Kolom G: NoTelepon
+  STATUS: 7,            // Kolom H: StatusKaryawan
+  TANGGAL_BERGABUNG: 8, // Kolom I: TanggalBergabung
+  MASA_KERJA: 9         // Kolom J: Masa Kerja
 };
 
 var COL_ABSENSI = {
@@ -132,7 +133,8 @@ function getHeaderMapDataKaryawan(headerRow) {
     telepon: -1,
     status: -1,
     tanggalBergabung: -1,
-    masaKerja: -1
+    masaKerja: -1,
+    gender: -1
   };
 
   if (!headerRow || !headerRow.length) return map;
@@ -159,10 +161,29 @@ function getHeaderMapDataKaryawan(headerRow) {
       map.tanggalBergabung = col;
     } else if (clean === "masakerja" || clean === "masa") {
       map.masaKerja = col;
+    } else if (clean === "jeniskelamin" || clean === "gender" || clean === "kelamin" || clean === "jk" || clean === "sex" || clean === "lp") {
+      map.gender = col;
     }
   }
 
   return map;
+}
+
+/**
+ * Normalisasi nilai Gender dari sheet DataKaryawan secara aman
+ * Tidak pernah menebak gender dari nama karyawan; bila kosong/tidak dikenali -> "Unknown"
+ */
+function normalizeGender(raw) {
+  if (raw === undefined || raw === null) return "Unknown";
+  var str = raw.toString().trim().toLowerCase().replace(/[^a-z]/g, '');
+  if (!str || str === "null" || str === "undefined" || str === "na" || str === "unknown") return "Unknown";
+  if (str === "l" || str === "lk" || str === "laki" || str === "lakilaki" || str === "pria" || str === "male" || str === "m") {
+    return "Laki-laki";
+  }
+  if (str === "p" || str === "pr" || str === "perempuan" || str === "wanita" || str === "female" || str === "f") {
+    return "Perempuan";
+  }
+  return "Unknown";
 }
 
 /**
@@ -678,7 +699,8 @@ function readDataKaryawanBatch(ss) {
         telepon: (hMap.telepon >= 0 && row[hMap.telepon]) ? row[hMap.telepon] : "",
         status: (hMap.status >= 0 && row[hMap.status]) ? row[hMap.status] : "Tetap",
         tanggalBergabung: (hMap.tanggalBergabung >= 0 && row[hMap.tanggalBergabung]) ? row[hMap.tanggalBergabung] : "",
-        masaKerja: (hMap.masaKerja >= 0 && row[hMap.masaKerja]) ? row[hMap.masaKerja] : ""
+        masaKerja: (hMap.masaKerja >= 0 && row[hMap.masaKerja]) ? row[hMap.masaKerja] : "",
+        gender: (hMap.gender >= 0 && row[hMap.gender]) ? normalizeGender(row[hMap.gender]) : "Unknown"
       });
     }
   }
@@ -893,21 +915,25 @@ function getDashboardData(targetPeriode, bypassCache) {
         for (var k = 0; k < valsK.length; k++) {
           var idK = (hMapK.id >= 0 && valsK[k][hMapK.id] ? valsK[k][hMapK.id] : "").toString().trim();
           if (idK && idK.toLowerCase() !== "karyawanid" && idK.toLowerCase() !== "id karyawan" && idK.toLowerCase() !== "no") {
+            var idKKey = idK.toUpperCase();
+            if (employeeMapNorm[idKKey]) continue; // Cegah duplikasi ID karyawan unik
             totalKaryawan++;
             var namaK = (hMapK.nama >= 0 && valsK[k][hMapK.nama]) ? valsK[k][hMapK.nama] : "";
             var jabK = (hMapK.jabatan >= 0 && valsK[k][hMapK.jabatan]) ? valsK[k][hMapK.jabatan] : "";
             var rawDeptK = (hMapK.departemen >= 0 && valsK[k][hMapK.departemen]) ? valsK[k][hMapK.departemen].toString().trim() : "";
             var deptK = (rawDeptK && rawDeptK !== "-" && rawDeptK !== "null" && rawDeptK !== "undefined") ? rawDeptK : "Umum";
+            var genderK = (hMapK.gender >= 0 && valsK[k][hMapK.gender]) ? normalizeGender(valsK[k][hMapK.gender]) : "Unknown";
 
             deptEmployeeCount[deptK] = (deptEmployeeCount[deptK] || 0) + 1;
             var empObj = {
               id: idK,
               nama: namaK,
               departemen: deptK,
-              jabatan: jabK
+              jabatan: jabK,
+              gender: genderK
             };
             employeeMap[idK] = empObj;
-            employeeMapNorm[idK.toUpperCase()] = empObj;
+            employeeMapNorm[idKKey] = empObj;
             karyawanLookup.push(empObj);
           }
         }
@@ -982,8 +1008,24 @@ function getDashboardData(targetPeriode, bypassCache) {
         a.departemen = d;
         a.jabatan = j;
         if (!a.nama) a.nama = n;
+        a.gender = (emp && emp.gender) ? emp.gender : "Unknown";
 
         filteredAbsensi.push(a);
+
+        // Akumulasi statistik kehadiran berdasarkan Nama Departemen (abaikan hariKerja = 0 dalam pembagi ATR)
+        if (!deptStats[d]) {
+          deptStats[d] = {
+            name: d,
+            periodEmpCount: 0,
+            totalHadir: 0,
+            totalRatio: 0,
+            validRatioCount: 0,
+            logCount: 0,
+            withinCount: 0,
+            belowCount: 0
+          };
+        }
+        deptStats[d].periodEmpCount++;
 
         // Hanya hitung pegawai dengan denominator Hari Kerja > 0 dan nilai ratio numerik valid
         var isValidDenominator = (a.hariKerja > 0 && typeof a.ratio === 'number');
@@ -994,13 +1036,12 @@ function getDashboardData(targetPeriode, bypassCache) {
           if (a.ratio < 98.0) {
             countKritis++;
             belowStandard.push(a);
+            deptStats[d].belowCount++;
+          } else {
+            deptStats[d].withinCount++;
           }
         }
 
-        // Akumulasi statistik kehadiran berdasarkan Nama Departemen (abaikan hariKerja = 0 dalam pembagi ATR)
-        if (!deptStats[d]) {
-          deptStats[d] = { name: d, totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0 };
-        }
         if (a.hariKerja > 0) {
           deptStats[d].totalHadir += a.hadir;
           deptStats[d].logCount++;
@@ -1027,21 +1068,21 @@ function getDashboardData(targetPeriode, bypassCache) {
     var sheetR = getSheetByNameRobust(ss, "RaportKaryawan");
     var totalRaport = (sheetR && sheetR.getLastRow() > 1) ? (sheetR.getLastRow() - 1) : 0;
 
-    // Susun Ringkasan Departemen (Hanya departemen valid dengan jumlah pegawai > 0)
+    // Susun Ringkasan Departemen (Hanya departemen valid dengan jumlah pegawai > 0 pada periode terpilih)
     var deptSummary = [];
     var deptNames = [];
-    for (var kName in deptEmployeeCount) {
-      var tK = kName ? kName.toString().trim() : "";
-      if (tK && tK !== "-" && tK !== "null" && tK !== "undefined" && (deptEmployeeCount[kName] || 0) > 0) {
-        if (deptNames.indexOf(tK) === -1) deptNames.push(tK);
+    if (hasAttendanceData) {
+      for (var dn in deptStats) {
+        var tDn = dn ? dn.toString().trim() : "";
+        if (tDn && tDn !== "-" && tDn !== "null" && tDn !== "undefined" && (deptStats[dn].periodEmpCount || 0) > 0) {
+          if (deptNames.indexOf(tDn) === -1) deptNames.push(tDn);
+        }
       }
-    }
-    for (var dn in deptStats) {
-      var tDn = dn ? dn.toString().trim() : "";
-      if (tDn && tDn !== "-" && tDn !== "null" && tDn !== "undefined") {
-        var countInMaster = deptEmployeeCount[tDn] || 0;
-        if (countInMaster > 0 && deptNames.indexOf(tDn) === -1) {
-          deptNames.push(tDn);
+    } else {
+      for (var kName in deptEmployeeCount) {
+        var tK = kName ? kName.toString().trim() : "";
+        if (tK && tK !== "-" && tK !== "null" && tK !== "undefined" && (deptEmployeeCount[kName] || 0) > 0) {
+          if (deptNames.indexOf(tK) === -1) deptNames.push(tK);
         }
       }
     }
@@ -1049,18 +1090,40 @@ function getDashboardData(targetPeriode, bypassCache) {
 
     for (var m = 0; m < deptNames.length; m++) {
       var dName = deptNames[m];
-      var empCount = deptEmployeeCount[dName] || 0;
+      var info = deptStats[dName] || { periodEmpCount: 0, totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0, withinCount: 0, belowCount: 0 };
+      var empCount = hasAttendanceData ? (info.periodEmpCount || 0) : (deptEmployeeCount[dName] || 0);
       if (empCount <= 0) continue; // Hilangkan baris departemen kosong atau jumlah 0 pegawai sesuai instruksi
 
-      var info = deptStats[dName] || { totalHadir: 0, totalRatio: 0, validRatioCount: 0, logCount: 0 };
       var avgD = info.validRatioCount > 0 ? (info.totalRatio / info.validRatioCount).toFixed(1) : "0.0";
       deptSummary.push({
         name: dName,
         count: empCount,
         avgHadir: info.logCount > 0 ? Math.round(info.totalHadir / info.logCount) : 0,
         avgRatio: avgD,
+        withinCount: info.withinCount || 0,
+        belowCount: info.belowCount || 0,
         isUnder: parseFloat(avgD) < 98.0 && info.validRatioCount > 0
       });
+    }
+
+    // Hitung Manpower Overview Dinamis Berdasarkan ID Karyawan Unik Sesuai Periode Terpilih
+    var manpowerSourceList = hasAttendanceData ? filteredAbsensi : karyawanLookup;
+    var seenManpowerIds = {};
+    var mpTotal = 0;
+    var mpMale = 0;
+    var mpFemale = 0;
+    var mpUnknown = 0;
+    for (var mpIdx = 0; mpIdx < manpowerSourceList.length; mpIdx++) {
+      var mpItem = manpowerSourceList[mpIdx];
+      var rawMpId = mpItem.karyawanId || mpItem.id || "";
+      var mpKey = rawMpId.toString().trim().toUpperCase();
+      if (!mpKey || seenManpowerIds[mpKey]) continue;
+      seenManpowerIds[mpKey] = true;
+      mpTotal++;
+      var mpGender = normalizeGender(mpItem.gender);
+      if (mpGender === "Laki-laki") mpMale++;
+      else if (mpGender === "Perempuan") mpFemale++;
+      else mpUnknown++;
     }
 
     var resultPayload = {
@@ -1071,6 +1134,14 @@ function getDashboardData(targetPeriode, bypassCache) {
         totalRaport: totalRaport,
         hasAttendanceData: hasAttendanceData,
         validLogCount: filteredAbsensi.length
+      },
+      manpowerSummary: {
+        total: mpTotal,
+        male: mpMale,
+        female: mpFemale,
+        unknown: mpUnknown,
+        source: hasAttendanceData ? "period" : "master",
+        hasGenderData: (mpMale > 0 || mpFemale > 0)
       },
       belowStandard: belowStandard,
       allAbsensi: filteredAbsensi,
@@ -1112,14 +1183,18 @@ function getAbsensiData(periode, bypassCache) {
     var empMap = {};
     for (var ek = 0; ek < listK.length; ek++) {
       empMap[listK[ek].id] = listK[ek];
+      empMap[listK[ek].id.toString().trim().toUpperCase()] = listK[ek];
     }
     for (var la = 0; la < list.length; la++) {
       var itemA = list[la];
-      var empA = empMap[itemA.karyawanId];
+      var empA = empMap[itemA.karyawanId] || empMap[(itemA.karyawanId || "").toString().trim().toUpperCase()];
       if (empA) {
         if (empA.departemen) itemA.departemen = empA.departemen;
         if (empA.jabatan) itemA.jabatan = empA.jabatan;
         if (!itemA.nama && empA.nama) itemA.nama = empA.nama;
+        itemA.gender = empA.gender || "Unknown";
+      } else {
+        itemA.gender = "Unknown";
       }
     }
 
@@ -1265,27 +1340,54 @@ function saveKaryawan(payload) {
     }
 
     var rowIndexToUpdate = -1;
+    var targetIdNorm = String(targetId).trim().toUpperCase();
     if (lastRow > 1 && hMap.id >= 0) {
       var ids = sheet.getRange(2, hMap.id + 1, lastRow - 1, 1).getDisplayValues();
       for (var i = 0; i < ids.length; i++) {
-        if (ids[i][0] === targetId) {
+        if (String(ids[i][0] || "").trim().toUpperCase() === targetIdNorm) {
           rowIndexToUpdate = i + 2;
           break;
         }
       }
     }
 
+    // Pertahankan nilai & rumus existing saat Edit agar kolom tambahan / Gender tidak tertimpa kosong
     var rowValues = new Array(lastCol);
-    for (var c = 0; c < lastCol; c++) rowValues[c] = "";
+    if (rowIndexToUpdate > 0) {
+      var existingRange = sheet.getRange(rowIndexToUpdate, 1, 1, lastCol);
+      var existingVals = existingRange.getValues()[0];
+      var existingFormulas = existingRange.getFormulas()[0];
+      for (var c = 0; c < lastCol; c++) {
+        rowValues[c] = (existingFormulas[c] && existingFormulas[c] !== "") ? existingFormulas[c] : existingVals[c];
+      }
+    } else {
+      for (var c = 0; c < lastCol; c++) rowValues[c] = "";
+    }
+
     if (hMap.id >= 0 && hMap.id < lastCol) rowValues[hMap.id] = targetId;
-    if (hMap.nama >= 0 && hMap.nama < lastCol) rowValues[hMap.nama] = payload.nama || "";
-    if (hMap.jabatan >= 0 && hMap.jabatan < lastCol) rowValues[hMap.jabatan] = payload.jabatan || "";
-    if (hMap.departemen >= 0 && hMap.departemen < lastCol) rowValues[hMap.departemen] = payload.departemen || "";
-    if (hMap.email >= 0 && hMap.email < lastCol) rowValues[hMap.email] = payload.email || "";
-    if (hMap.telepon >= 0 && hMap.telepon < lastCol) rowValues[hMap.telepon] = payload.telepon || "";
-    if (hMap.status >= 0 && hMap.status < lastCol) rowValues[hMap.status] = payload.status || "Tetap";
-    if (hMap.tanggalBergabung >= 0 && hMap.tanggalBergabung < lastCol) rowValues[hMap.tanggalBergabung] = payload.tanggalBergabung || "";
-    if (hMap.masaKerja >= 0 && hMap.masaKerja < lastCol) rowValues[hMap.masaKerja] = payload.masaKerja || "";
+    if (hMap.nama >= 0 && hMap.nama < lastCol && payload.nama !== undefined) rowValues[hMap.nama] = payload.nama || "";
+    if (hMap.jabatan >= 0 && hMap.jabatan < lastCol && payload.jabatan !== undefined) rowValues[hMap.jabatan] = payload.jabatan || "";
+    if (hMap.departemen >= 0 && hMap.departemen < lastCol && payload.departemen !== undefined) rowValues[hMap.departemen] = payload.departemen || "";
+    if (hMap.email >= 0 && hMap.email < lastCol && payload.email !== undefined) rowValues[hMap.email] = payload.email || "";
+    if (hMap.telepon >= 0 && hMap.telepon < lastCol && payload.telepon !== undefined) rowValues[hMap.telepon] = payload.telepon || "";
+    if (hMap.status >= 0 && hMap.status < lastCol && payload.status !== undefined) rowValues[hMap.status] = payload.status || "Tetap";
+    if (hMap.tanggalBergabung >= 0 && hMap.tanggalBergabung < lastCol && payload.tanggalBergabung !== undefined) rowValues[hMap.tanggalBergabung] = payload.tanggalBergabung || "";
+    if (hMap.masaKerja >= 0 && hMap.masaKerja < lastCol && payload.masaKerja !== undefined) {
+      // Jangan timpa rumus Masa Kerja yang sudah ada jika input kosong saat edit
+      var hasFormulaMasa = (rowIndexToUpdate > 0 && typeof rowValues[hMap.masaKerja] === "string" && rowValues[hMap.masaKerja].indexOf("=") === 0);
+      if (!hasFormulaMasa || String(payload.masaKerja || "").trim() !== "") {
+        rowValues[hMap.masaKerja] = payload.masaKerja || "";
+      }
+    }
+    var savedGender = "Unknown";
+    if (hMap.gender >= 0 && hMap.gender < lastCol) {
+      var rawInputGender = (payload.gender !== undefined && payload.gender !== null) ? String(payload.gender).trim() : "";
+      if (rawInputGender !== "") {
+        var normG = normalizeGender(rawInputGender);
+        rowValues[hMap.gender] = (normG !== "Unknown") ? normG : rawInputGender;
+      }
+      savedGender = normalizeGender(rowValues[hMap.gender]);
+    }
 
     if (rowIndexToUpdate > 0) {
       sheet.getRange(rowIndexToUpdate, 1, 1, rowValues.length).setValues([rowValues]);
@@ -1304,14 +1406,15 @@ function saveKaryawan(payload) {
       id: targetId,
       data: {
         id: targetId,
-        nama: payload.nama,
-        jabatan: payload.jabatan,
-        departemen: payload.departemen,
-        email: payload.email,
-        telepon: payload.telepon,
-        status: payload.status,
-        tanggalBergabung: payload.tanggalBergabung,
-        masaKerja: payload.masaKerja
+        nama: payload.nama || "",
+        jabatan: payload.jabatan || "",
+        departemen: payload.departemen || "",
+        gender: savedGender,
+        email: payload.email || "",
+        telepon: payload.telepon || "",
+        status: payload.status || "Tetap",
+        tanggalBergabung: payload.tanggalBergabung || "",
+        masaKerja: payload.masaKerja || ""
       }
     };
   } catch (err) {
