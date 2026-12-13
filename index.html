@@ -145,6 +145,7 @@
       button,
       #toast,
       #modalConfirm,
+      #modalDbAnomaly,
       #modalAbsensi,
       #modalRaport,
       #modalKaryawan {
@@ -271,6 +272,20 @@
             </svg>
             <span>Refresh</span>
           </button>
+          <!-- Ikon Audit Anomali Database (Desktop — tersembunyi otomatis bila 0 anomali atau belum login) -->
+          <div class="hidden sm:flex items-center">
+            <button type="button" onclick="openModalDbAnomaly()" id="btnHeaderAnomaly"
+              title="Audit Anomali Database — Klik untuk melihat detail"
+              aria-label="Audit Anomali Database"
+              class="hidden relative items-center justify-center bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 hover:text-amber-300 p-1.5 rounded-lg border border-amber-400/40 transition duration-150">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                  d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+              </svg>
+              <span id="badgeHeaderAnomaly"
+                class="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-slate-950 text-[10px] font-extrabold leading-none flex items-center justify-center shadow-sm">0</span>
+            </button>
+          </div>
           <!-- Tombol Pengaturan API & Status Koneksi Backend -->
           <button onclick="openModalApiConfig()" id="btnApiConfig" title="Konfigurasi URL Google Apps Script Web App"
             class="hidden md:flex items-center space-x-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white px-3 py-1.5 rounded-lg border border-slate-700 text-xs transition duration-150">
@@ -315,6 +330,18 @@
               d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
           <span>Sync</span>
+        </button>
+        <!-- Ikon Audit Anomali Database (Mobile — sebelah tombol Sync) -->
+        <button type="button" onclick="openModalDbAnomaly()" id="btnHeaderAnomalyMobile"
+          title="Audit Anomali Database"
+          aria-label="Audit Anomali Database"
+          class="hidden relative items-center justify-center bg-amber-500/15 hover:bg-amber-500/25 text-amber-400 p-1.5 rounded-lg border border-amber-400/40 transition">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+              d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+          </svg>
+          <span id="badgeHeaderAnomalyMobile"
+            class="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded-full bg-amber-400 text-slate-950 text-[9px] font-extrabold leading-none flex items-center justify-center shadow-sm">0</span>
         </button>
         <button onclick="openModalApiConfig()"
           class="flex items-center space-x-1 bg-slate-800 hover:bg-slate-700 text-slate-200 px-2.5 py-1 rounded-lg border border-slate-700 text-[11px]">
@@ -1420,6 +1447,58 @@
     </div>
   </div>
 
+  <!-- ================= MODAL AUDIT ANOMALI DATABASE (TERTUTUP DEFAULT, KLIK IKON HEADER) ================= -->
+  <div id="modalDbAnomaly" onclick="if (event.target === this) closeModalDbAnomaly()"
+    class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/65 backdrop-blur-sm p-4 hidden no-print">
+    <div
+      class="bg-white dark:bg-slate-900 rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden">
+      <!-- Header Modal -->
+      <div
+        class="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3 bg-amber-50/70 dark:bg-amber-950/30">
+        <div class="flex items-center space-x-3 min-w-0">
+          <div
+            class="p-2 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-600 dark:text-amber-400 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-sm font-bold text-slate-900 dark:text-white truncate">Audit Anomali Database</h3>
+            <p id="modalAnomalySummary" class="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5"></p>
+          </div>
+        </div>
+        <button type="button" onclick="closeModalDbAnomaly()" aria-label="Tutup Modal Anomali"
+          class="text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 p-1.5 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800 transition shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Ringkasan Badge Kategori -->
+      <div id="modalAnomalyBadges"
+        class="px-5 py-3 border-b border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex flex-wrap gap-1.5">
+      </div>
+
+      <!-- Isi Daftar Detail Anomali (Scrollable) -->
+      <div id="modalAnomalyBody" class="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
+      </div>
+
+      <!-- Footer Modal -->
+      <div
+        class="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/60 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <p class="text-[11px] text-slate-500 dark:text-slate-400">
+          Seluruh anomali diisolasi otomatis dari manpower aktif; data historis Google Sheets tidak diubah atau dihapus.
+        </p>
+        <button type="button" onclick="closeModalDbAnomaly()"
+          class="self-end sm:self-auto px-4 py-1.5 text-xs font-semibold rounded-xl bg-slate-800 dark:bg-slate-700 hover:bg-slate-700 dark:hover:bg-slate-600 text-white transition shrink-0">
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- ================= MODAL KONFIRMASI HAPUS ================= -->
   <div id="modalConfirm"
     class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 hidden no-print">
@@ -1462,6 +1541,11 @@
       karyawanLookup: [],
       loadedTabs: {
         dashboard: false,
+        absensi: false,
+        raport: false,
+        karyawan: false
+      },
+      forceFreshTabs: {
         absensi: false,
         raport: false,
         karyawan: false
@@ -1701,10 +1785,20 @@
 
     function logoutUserSession() {
       appState.authToken = "";
+      appState.dashboardData = null;
+      appState.karyawan = [];
+      appState.karyawanMap = {};
+      appState.karyawanLookup = [];
+      appState.absensi = [];
+      appState.raport = [];
+      appState.loadedTabs = { dashboard: false, absensi: false, raport: false, karyawan: false };
+      appState.forceFreshTabs = { absensi: true, raport: true, karyawan: true };
+
       sessionStorage.removeItem("HRIS_AUTH_TOKEN");
       localStorage.removeItem("HRIS_AUTH_TOKEN");
       closeModalApiConfig();
-      updateApiStatusIndicator();
+      renderEmptyDashboardState("Sesi terkunci. Silakan masukkan PIN Akses HRD.");
+      updateApiStatusIndicator("auth_required");
       showToast("Sesi berhasil dikunci. Silakan masukkan PIN untuk membuka kembali.", "info");
       openModalAuthPin("Sesi Anda telah dikunci. Masukkan PIN Akses untuk melanjutkan.");
     }
@@ -1935,6 +2029,7 @@
             method: "GET",
             mode: "cors",
             redirect: "follow",
+            cache: "no-store",
             headers: reqHeaders
           });
 
@@ -2119,9 +2214,27 @@
       var kpiBelow = document.getElementById("statKritisCount");
       var kpiRaport = document.getElementById("statTotalRaport");
       if (kpiTotal) kpiTotal.innerText = "-";
-      if (kpiAvg) kpiAvg.innerText = "-%";
+      if (kpiAvg) kpiAvg.innerText = "-";
       if (kpiBelow) kpiBelow.innerText = "-";
       if (kpiRaport) kpiRaport.innerText = "-";
+
+      // Sembunyikan & bersihkan Ikon Header + Modal Audit Anomali Database saat sesi belum terautentikasi / kosong
+      clearAnomalyUiState();
+
+      if (typeof destroyChartSafe === "function") {
+        destroyChartSafe("total");
+        destroyChartSafe("gender");
+        destroyChartSafe("dept");
+      }
+
+      var tbodyDept = document.getElementById("tbodyDeptList");
+      if (tbodyDept) tbodyDept.innerHTML = "";
+      var tbodyAbs = document.getElementById("tbodyAbsensi");
+      if (tbodyAbs) tbodyAbs.innerHTML = "";
+      var rapCont = document.getElementById("raportContainer");
+      if (rapCont) rapCont.innerHTML = "";
+      var tbodyKary = document.getElementById("tbodyKaryawan");
+      if (tbodyKary) tbodyKary.innerHTML = "";
 
       var tbody = document.getElementById("tbodyKritisList");
       if (tbody) {
@@ -2170,6 +2283,38 @@
     });
 
     /**
+     * Membangun ulang index O(1) karyawanMap secara bersih dari sumber tunggal DataKaryawan
+     * Mencegah residu karyawan terhapus/mutasi tertinggal di memori klien.
+     */
+    function rebuildKaryawanMap(masterList, preserveFullFields) {
+      var prevFullByNik = {};
+      if (preserveFullFields && Array.isArray(appState.karyawan)) {
+        for (var p = 0; p < appState.karyawan.length; p++) {
+          var pk = appState.karyawan[p];
+          var pKey = normalizeNik(pk && pk.id);
+          if (pKey) prevFullByNik[pKey] = pk;
+        }
+      }
+      var freshMap = {};
+      var arr = Array.isArray(masterList) ? masterList : [];
+      for (var i = 0; i < arr.length; i++) {
+        var k = arr[i];
+        if (!k || !k.id) continue;
+        var cleanId = cleanNikDisplay(k.id);
+        var nikKey = normalizeNik(cleanId);
+        if (!nikKey) continue;
+        var mergedEmp = Object.assign({}, prevFullByNik[nikKey] || {}, k, {
+          id: cleanId,
+          departemen: sanitizeDeptName(k.departemen),
+          gender: normalizeGenderClient(k.gender)
+        });
+        freshMap[cleanId] = mergedEmp;
+        freshMap[nikKey] = mergedEmp;
+      }
+      appState.karyawanMap = freshMap;
+    }
+
+    /**
      * Mengambil Data Khusus Dashboard (Fast Initial Page Load via REST API)
      */
     async function loadDashboardData(isRefresh, callback) {
@@ -2202,26 +2347,21 @@
               appState.selectedPeriode = (typeof defP === 'object' && defP !== null) ? (defP.key || defP.label) : defP;
             }
           }
-          if (d.karyawanLookup && d.karyawanLookup.length > 0) {
-            appState.karyawanLookup = d.karyawanLookup;
-            d.karyawanLookup.forEach(function (k) {
-              var cleanId = normalizeNik(k.id);
-              appState.karyawanMap[k.id] = k;
-              if (cleanId) appState.karyawanMap[cleanId] = k;
-            });
-          }
+          appState.karyawanLookup = Array.isArray(d.karyawanLookup) ? d.karyawanLookup : [];
+          rebuildKaryawanMap(appState.karyawanLookup, !isRefresh && appState.loadedTabs.karyawan);
+
           appState.loadedTabs.dashboard = true;
           populateDropdowns();
           renderDashboard();
 
-          // Fallback sinkronisasi penuh: jika backend Apps Script belum mengirim allAbsensi pada payload dashboard,
+          // Fallback sinkronisasi penuh: jika backend Apps Script lama belum mengirim allAbsensi pada payload dashboard,
           // ambil dataset attendance penuh periode berjalan di latar belakang agar Global Search tetap mencakup ATR >= 98%.
           if (d.summary && d.summary.hasAttendanceData && (!d.allAbsensi || d.allAbsensi.length === 0) && !appState.loadedTabs.absensi) {
             ensureFullPeriodAttendanceLoaded(appState.selectedPeriode);
           }
 
           if (callback) callback();
-          if (isRefresh) showToast("Data dashboard berhasil disinkronkan dari Google Spreadsheet!", "success");
+          if (isRefresh) showToast("Data terbaru berhasil disinkronkan dari Google Spreadsheet (Single Source of Truth)!", "success");
         } else {
           var errMsg = response && response.message ? response.message : "Gagal memuat data dashboard.";
           showToast(errMsg, "error");
@@ -2246,9 +2386,10 @@
     /**
      * Lazy Load Data Spesifik Tab saat Dibuka (On-Demand Fetching via REST API)
      */
-    async function loadTabData(tabName, callback) {
+    async function loadTabData(tabName, callback, forceBypassCache) {
       if (appState.isLoading) return;
       appState.isLoading = true;
+      var shouldBypass = !!(forceBypassCache || (appState.forceFreshTabs && appState.forceFreshTabs[tabName]));
 
       try {
         if (tabName === "absensi") {
@@ -2258,12 +2399,16 @@
           }
 
           var res = await callApi("attendance", {
-            params: { periode: appState.selectedPeriode }
+            params: {
+              periode: appState.selectedPeriode,
+              bypassCache: shouldBypass ? "true" : "false"
+            }
           });
 
           if (res && res.success) {
             appState.absensi = res.data || [];
             appState.loadedTabs.absensi = true;
+            if (appState.forceFreshTabs) appState.forceFreshTabs.absensi = false;
             renderAbsensiTable();
             if (callback) callback();
           } else {
@@ -2279,11 +2424,14 @@
             cont.innerHTML = '<div class="bg-white dark:bg-slate-900 rounded-2xl p-12 border border-slate-200 dark:border-slate-800 text-center text-xs text-slate-400 dark:text-slate-500"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat data raport pengelolaan karyawan real dari Google Spreadsheet...</span></div></div>';
           }
 
-          var resRaport = await callApi("reports");
+          var resRaport = await callApi("reports", {
+            params: { bypassCache: shouldBypass ? "true" : "false" }
+          });
 
           if (resRaport && resRaport.success) {
             appState.raport = resRaport.data || [];
             appState.loadedTabs.raport = true;
+            if (appState.forceFreshTabs) appState.forceFreshTabs.raport = false;
             renderRaportView();
             if (callback) callback();
           } else {
@@ -2296,15 +2444,18 @@
         } else if (tabName === "karyawan") {
           var tbodyK = document.getElementById("tbodyKaryawan");
           if (tbodyK) {
-            tbodyK.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400 dark:text-slate-500"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat 400+ master data karyawan aktual dari Google Spreadsheet...</span></div></td></tr>';
+            tbodyK.innerHTML = '<tr><td colspan="9" class="py-12 text-center text-xs text-slate-400 dark:text-slate-500"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat master data karyawan aktual dari Google Spreadsheet...</span></div></td></tr>';
           }
 
-          var resKary = await callApi("employees");
+          var resKary = await callApi("employees", {
+            params: { bypassCache: shouldBypass ? "true" : "false" }
+          });
 
           if (resKary && resKary.success) {
             appState.karyawan = resKary.data || [];
-            appState.karyawan.forEach(function (k) { appState.karyawanMap[k.id] = k; });
+            rebuildKaryawanMap(appState.karyawan, false);
             appState.loadedTabs.karyawan = true;
+            if (appState.forceFreshTabs) appState.forceFreshTabs.karyawan = false;
             populateDropdowns();
             renderKaryawanTable();
             if (callback) callback();
@@ -2325,19 +2476,33 @@
     }
 
     /**
-     * Tombol Refresh Global (Bypass Cache & Sinkronisasi Ulang Data)
+     * Tombol Refresh Global (Purge Cache Klien & Server -> Sinkronisasi Penuh Data Terbaru Google Sheets)
      */
     function fetchLatestData(showToastMsg) {
       if (appState.isLoading) return;
 
-      // Invalidate flag tab lain agar memuat data mutakhir saat dikunjungi
+      // Bersihkan seluruh state memori klien agar penambahan/pengurangan/mutasi langsung sinkron tanpa residu
+      appState.karyawan = [];
+      appState.karyawanMap = {};
+      appState.karyawanLookup = [];
+      appState.absensi = [];
+      appState.raport = [];
+      appState.dashboardData = null;
+
+      appState.loadedTabs.dashboard = false;
       appState.loadedTabs.absensi = false;
       appState.loadedTabs.raport = false;
       appState.loadedTabs.karyawan = false;
 
+      appState.forceFreshTabs = {
+        absensi: true,
+        raport: true,
+        karyawan: true
+      };
+
       loadDashboardData(true, function () {
         if (appState.activeTab !== "dashboard") {
-          loadTabData(appState.activeTab);
+          loadTabData(appState.activeTab, null, true);
         }
       });
     }
@@ -2478,23 +2643,36 @@
         filterRap.innerHTML = optionsFilterRap;
       }
 
-      // 5. Dropdown Filter Departemen di Tab Absensi
+      // 5. Dropdown Filter Departemen di Tab Absensi (Hanya departemen valid dari DataKaryawan, tanpa "Umum" palsu)
       var depts = {};
       empList.forEach(function (k) {
-        if (k.departemen) depts[k.departemen] = true;
+        var cleanD = sanitizeDeptName(k.departemen);
+        if (cleanD) depts[cleanD] = true;
       });
       var filterDept = document.getElementById("filterAbsensiDept");
       if (filterDept) {
+        var curAbsDept = filterDept.value;
         var optionsDept = '<option value="">Semua Departemen</option>' + Object.keys(depts).sort().map(function (d) {
-          return '<option value="' + d + '">' + d + '</option>';
+          return '<option value="' + escapeHtml(d) + '"' + (d === curAbsDept ? ' selected' : '') + '>' + escapeHtml(d) + '</option>';
         }).join('');
         filterDept.innerHTML = optionsDept;
       }
     }
 
-    function normalizeNik(id) {
+    function cleanNikDisplay(id) {
       if (id === undefined || id === null) return "";
-      return String(id).trim().toUpperCase();
+      var str = String(id).replace(/[\s\u00A0\u200B]+/g, "").trim();
+      if (!str) return "";
+      var low = str.toLowerCase();
+      if (low === "-" || low === "null" || low === "undefined" || low === "na" || low === "n/a" || low === "#n/a" || str.indexOf("#") === 0) {
+        return "";
+      }
+      return str;
+    }
+
+    function normalizeNik(id) {
+      var clean = cleanNikDisplay(id);
+      return clean ? clean.toUpperCase() : "";
     }
 
     function escapeHtml(str) {
@@ -2513,8 +2691,10 @@
     }
 
     function sanitizeDeptName(raw) {
-      var val = (raw === undefined || raw === null) ? "" : String(raw).trim();
-      if (!val || val === "-" || val.toLowerCase() === "null" || val.toLowerCase() === "undefined") {
+      var val = (raw === undefined || raw === null) ? "" : String(raw).replace(/\s+/g, " ").trim();
+      if (!val) return "";
+      var low = val.toLowerCase();
+      if (low === "-" || low === "null" || low === "undefined" || low === "na" || low === "n/a" || low === "#n/a" || val.indexOf("#") === 0) {
         return "";
       }
       return val;
@@ -2590,8 +2770,11 @@
     }
 
     /**
-     * Membangun dataset gabungan MENYELURUH (100% DataKaryawan + LogAbsensi periode terpilih)
-     * Menghubungkan seluruh record berdasarkan unique identifier NIK (karyawanId).
+     * Membangun dataset gabungan MENYELURUH (SINGLE SOURCE OF TRUTH: 100% Populasi DataKaryawan + LogAbsensi periode terpilih)
+     * - Menghubungkan seluruh record berdasarkan Primary Key NIK yang dinormalisasi (tanpa spasi)
+     * - Seluruh identitas & organisasi (Nama, Jabatan, Departemen, Gender) WAJIB mengikuti DataKaryawan
+     * - Data absensi yang NIK-nya tidak ditemukan pada DataKaryawan TIDAK ditambahkan ke populasi manpower aktif
+     * - Departemen kosong TIDAK pernah ditetapkan sebagai "Umum"
      */
     function buildDashboardMasterList() {
       var d = appState.dashboardData || {};
@@ -2611,7 +2794,7 @@
         }
       }
 
-      // 1. Kumpulkan seluruh data absensi periode aktif dari berbagai sumber
+      // 1. Kumpulkan data absensi periode aktif (hanya untuk dipasangkan ke master DataKaryawan by NIK)
       if (d.allAbsensi && d.allAbsensi.length > 0) {
         registerAbsList(d.allAbsensi);
       }
@@ -2626,13 +2809,12 @@
         registerAbsList(d.belowStandard);
       }
 
-      // 2. Bangun daftar karyawan menyeluruh dari master DataKaryawan (karyawan penuh + karyawanLookup)
+      // 2. Sumber populasi tunggal: DataKaryawan (utamakan karyawanLookup terbaru dari dashboard atau appState.karyawan bila sudah sync)
       var empSources = [];
-      if (appState.karyawan && appState.karyawan.length > 0) {
-        empSources = empSources.concat(appState.karyawan);
-      }
       if (d.karyawanLookup && d.karyawanLookup.length > 0) {
-        empSources = empSources.concat(d.karyawanLookup);
+        empSources = d.karyawanLookup;
+      } else if (appState.karyawan && appState.karyawan.length > 0) {
+        empSources = appState.karyawan;
       }
 
       var merged = [];
@@ -2641,18 +2823,25 @@
       for (var kIdx = 0; kIdx < empSources.length; kIdx++) {
         var k = empSources[kIdx];
         if (!k || !k.id) continue;
-        var nikKey = normalizeNik(k.id);
+        var cleanId = cleanNikDisplay(k.id);
+        var nikKey = normalizeNik(cleanId);
         if (!nikKey || seenNiks[nikKey]) continue;
         seenNiks[nikKey] = true;
+
+        var fullRef = appState.karyawanMap[nikKey] || k;
+        var masterNama = String(fullRef.nama || k.nama || "").trim();
+        var masterDept = sanitizeDeptName(fullRef.departemen !== undefined ? fullRef.departemen : k.departemen);
+        var masterJab = String(fullRef.jabatan || k.jabatan || "").trim() || "-";
+        var masterGender = normalizeGenderClient(fullRef.gender || k.gender);
 
         var abs = absMap[nikKey];
         if (abs) {
           merged.push({
-            karyawanId: String(k.id).trim(),
-            nama: abs.nama || k.nama || "Pegawai",
-            departemen: sanitizeDeptName(k.departemen || abs.departemen) || "Umum",
-            jabatan: k.jabatan || abs.jabatan || "-",
-            gender: normalizeGenderClient(k.gender || abs.gender),
+            karyawanId: cleanId,
+            nama: masterNama || "Pegawai",
+            departemen: masterDept,
+            jabatan: masterJab,
+            gender: masterGender,
             periode: abs.periode || appState.selectedPeriode,
             hariKerja: parseInt(abs.hariKerja, 10) || 0,
             hadir: parseInt(abs.hadir, 10) || 0,
@@ -2664,16 +2853,18 @@
             ratio: abs.ratio,
             statusRasio: abs.statusRasio || "",
             dataAnomaly: abs.dataAnomaly || "",
-            catatan: abs.catatan || ""
+            catatan: abs.catatan || "",
+            hasAttendanceRecord: abs.hasAttendanceRecord !== false
           });
         } else {
-          // Pegawai dari DataKaryawan yang belum memiliki catatan absensi pada periode terpilih
+          // Pegawai dari DataKaryawan yang belum memiliki catatan absensi pada periode terpilih:
+          // Tetap dihitung sebagai manpower dengan status "Belum Ada Data" & ATR N/A (BUKAN 0% / Alpa)
           merged.push({
-            karyawanId: String(k.id).trim(),
-            nama: k.nama || "Pegawai",
-            departemen: sanitizeDeptName(k.departemen) || "Umum",
-            jabatan: k.jabatan || "-",
-            gender: normalizeGenderClient(k.gender),
+            karyawanId: cleanId,
+            nama: masterNama || "Pegawai",
+            departemen: masterDept,
+            jabatan: masterJab,
+            gender: masterGender,
             periode: appState.selectedPeriode,
             hariKerja: 0,
             hadir: 0,
@@ -2685,34 +2876,8 @@
             ratio: null,
             statusRasio: "Belum Ada Data",
             dataAnomaly: "",
-            catatan: ""
-          });
-        }
-      }
-
-      // 3. Tambahkan baris LogAbsensi yang belum tercantum di DataKaryawan (jika ada)
-      for (var absKey in absMap) {
-        if (!seenNiks[absKey]) {
-          var aExtra = absMap[absKey];
-          seenNiks[absKey] = true;
-          merged.push({
-            karyawanId: String(aExtra.karyawanId).trim(),
-            nama: aExtra.nama || "Pegawai",
-            departemen: sanitizeDeptName(aExtra.departemen) || "Umum",
-            jabatan: aExtra.jabatan || "-",
-            gender: normalizeGenderClient(aExtra.gender),
-            periode: aExtra.periode || appState.selectedPeriode,
-            hariKerja: parseInt(aExtra.hariKerja, 10) || 0,
-            hadir: parseInt(aExtra.hadir, 10) || 0,
-            off: parseInt(aExtra.off, 10) || 0,
-            cuti: parseInt(aExtra.cuti, 10) || 0,
-            sakit: parseInt(aExtra.sakit, 10) || 0,
-            izin: parseInt(aExtra.izin, 10) || 0,
-            alpa: parseInt(aExtra.alpa, 10) || 0,
-            ratio: aExtra.ratio,
-            statusRasio: aExtra.statusRasio || "",
-            dataAnomaly: aExtra.dataAnomaly || "",
-            catatan: aExtra.catatan || ""
+            catatan: "",
+            hasAttendanceRecord: false
           });
         }
       }
@@ -2838,14 +3003,21 @@
             '</span>';
         }
 
+        var displayNama = k.nama || a.nama || "Pegawai";
+        var displayDept = sanitizeDeptName(k.departemen !== undefined ? k.departemen : a.departemen);
+        var displayJab = k.jabatan || a.jabatan || "-";
+        var deptHtmlCell = displayDept
+          ? '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(displayDept) + '</p>'
+          : '<p class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">Departemen Kosong</p>';
+
         return '<tr class="' + (!hasValidAtr ? 'hover:bg-slate-50 dark:hover:bg-slate-800/50' : (isBelow ? 'hover:bg-rose-50/30 dark:hover:bg-rose-950/25' : 'hover:bg-emerald-50/20 dark:hover:bg-emerald-950/20')) + ' transition">' +
           '<td class="py-3 px-4">' +
-          '<p class="font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(a.nama || k.nama) + '</p>' +
+          '<p class="font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(displayNama) + '</p>' +
           '<p class="text-[11px] text-slate-400 dark:text-slate-500 font-mono">NIK: ' + escapeHtml(a.karyawanId) + '</p>' +
           '</td>' +
           '<td class="py-3 px-4 text-xs text-slate-600 dark:text-slate-300">' +
-          '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(a.departemen || k.departemen || '-') + '</p>' +
-          '<p class="text-[11px] text-slate-400 dark:text-slate-500">' + escapeHtml(a.jabatan || k.jabatan || '-') + '</p>' +
+          deptHtmlCell +
+          '<p class="text-[11px] text-slate-400 dark:text-slate-500">' + escapeHtml(displayJab) + '</p>' +
           '</td>' +
           '<td class="py-3 px-4 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">' +
           '<span>' + (parseInt(a.hadir, 10) || 0) + ' / ' + (parseInt(a.hariKerja, 10) || 0) + ' Hari</span>' +
@@ -3282,8 +3454,9 @@
     }
 
     /**
-     * Menyusun dataset Manpower unik sesuai Periode aktif + Filter Departemen
-     * Default deptFilter = "" (All Department -> seluruh perusahaan pada periode terpilih)
+     * Menyusun dataset Manpower unik 100% dari Single Source of Truth (DataKaryawan)
+     * Reaktif terhadap Filter Departemen (default "" = seluruh perusahaan)
+     * Departemen kosong TIDAK pernah ditetapkan otomatis sebagai "Umum".
      */
     function buildManpowerDataset(deptFilter) {
       var d = appState.dashboardData || {};
@@ -3291,10 +3464,7 @@
       var rawSource = [];
       var sourceType = "empty";
 
-      if (hasAttendance) {
-        rawSource = d.allAbsensi;
-        sourceType = "period";
-      } else if (d.karyawanLookup && d.karyawanLookup.length > 0) {
+      if (d.karyawanLookup && d.karyawanLookup.length > 0) {
         rawSource = d.karyawanLookup;
         sourceType = "master";
       } else if (appState.karyawan && appState.karyawan.length > 0) {
@@ -3303,21 +3473,22 @@
       }
 
       var seenIds = {};
-      var allPeriodUnique = [];
+      var allMasterUnique = [];
       for (var i = 0; i < rawSource.length; i++) {
         var item = rawSource[i];
         if (!item) continue;
-        var rawId = item.karyawanId || item.id || "";
-        var nikKey = normalizeNik(rawId);
+        var rawId = item.id || item.karyawanId || "";
+        var cleanId = cleanNikDisplay(rawId);
+        var nikKey = normalizeNik(cleanId);
         if (!nikKey || seenIds[nikKey]) continue;
         seenIds[nikKey] = true;
 
-        var empRef = appState.karyawanMap[rawId] || appState.karyawanMap[nikKey] || {};
-        var deptName = sanitizeDeptName(item.departemen || empRef.departemen) || "Umum";
-        var genderVal = normalizeGenderClient(item.gender || empRef.gender);
+        var empRef = appState.karyawanMap[nikKey] || item;
+        var deptName = sanitizeDeptName(empRef.departemen !== undefined ? empRef.departemen : item.departemen);
+        var genderVal = normalizeGenderClient(empRef.gender || item.gender);
 
-        allPeriodUnique.push({
-          id: String(rawId).trim(),
+        allMasterUnique.push({
+          id: cleanId,
           departemen: deptName,
           gender: genderVal
         });
@@ -3325,12 +3496,13 @@
 
       var cleanDeptFilter = sanitizeDeptName(deptFilter);
       var scoped = cleanDeptFilter
-        ? allPeriodUnique.filter(function (row) { return row.departemen === cleanDeptFilter; })
-        : allPeriodUnique;
+        ? allMasterUnique.filter(function (row) { return row.departemen === cleanDeptFilter; })
+        : allMasterUnique;
 
       var male = 0;
       var female = 0;
       var unknown = 0;
+      var emptyDeptCount = 0;
       var deptCounts = {};
 
       for (var j = 0; j < scoped.length; j++) {
@@ -3339,7 +3511,11 @@
         else if (row.gender === "Perempuan") female++;
         else unknown++;
 
-        deptCounts[row.departemen] = (deptCounts[row.departemen] || 0) + 1;
+        if (row.departemen) {
+          deptCounts[row.departemen] = (deptCounts[row.departemen] || 0) + 1;
+        } else {
+          emptyDeptCount++;
+        }
       }
 
       var deptEntries = Object.keys(deptCounts).map(function (k) {
@@ -3349,9 +3525,13 @@
         return a.name.localeCompare(b.name);
       });
 
+      var mappedDeptTotal = scoped.length - emptyDeptCount;
+
       return {
         total: scoped.length,
-        companyTotal: allPeriodUnique.length,
+        mappedDeptTotal: mappedDeptTotal,
+        emptyDeptCount: emptyDeptCount,
+        companyTotal: allMasterUnique.length,
         male: male,
         female: female,
         unknown: unknown,
@@ -3381,10 +3561,10 @@
       // 1. Update Subtitle & Unknown Badge
       var subEl = document.getElementById("manpowerOverviewSubtitle");
       if (subEl) {
-        var scopeLabel = mp.deptFilter ? ("Departemen: " + mp.deptFilter) : "Semua Departemen (Seluruh Perusahaan)";
-        var sourceNote = mp.sourceType === "period"
-          ? ("Periode " + periodeLabel)
-          : (mp.sourceType === "master" ? ("Periode " + periodeLabel + " · Basis Master DataKaryawan (belum ada log presensi)") : ("Periode " + periodeLabel + " · Belum ada data"));
+        var scopeLabel = mp.deptFilter ? ("Departemen: " + mp.deptFilter) : ("Semua Departemen · Total " + mp.total + " Pegawai (Master DataKaryawan)");
+        var sourceNote = mp.sourceType === "master"
+          ? ("Periode " + periodeLabel + (mp.hasAttendance ? "" : " · Belum ada log presensi"))
+          : ("Periode " + periodeLabel + " · Belum ada data");
         subEl.innerText = sourceNote + " · " + scopeLabel;
       }
 
@@ -3434,14 +3614,18 @@
 
       if (fDept) {
         if (mp.deptEntries.length === 0) {
-          fDept.innerText = "Belum ada distribusi departemen";
+          fDept.innerText = mp.emptyDeptCount > 0
+            ? ("Anomali: " + mp.emptyDeptCount + " pegawai tanpa departemen di DataKaryawan")
+            : "Belum ada distribusi departemen";
         } else if (mp.deptFilter) {
           var deptShare = mp.companyTotal > 0 ? ((mp.total / mp.companyTotal) * 100).toFixed(1) : "100.0";
           fDept.innerText = mp.deptFilter + ": " + mp.total + " karyawan (" + deptShare + "% dari perusahaan)";
         } else {
           var topDept = mp.deptEntries[0];
-          var topPct = mp.total > 0 ? ((topDept.count / mp.total) * 100).toFixed(1) : "0.0";
-          fDept.innerText = mp.deptEntries.length + " Departemen · Terbesar: " + topDept.name + " " + topDept.count + " (" + topPct + "%)";
+          var denomDept = mp.mappedDeptTotal > 0 ? mp.mappedDeptTotal : mp.total;
+          var topPct = denomDept > 0 ? ((topDept.count / denomDept) * 100).toFixed(1) : "0.0";
+          var extraUnassigned = mp.emptyDeptCount > 0 ? (" · " + mp.emptyDeptCount + " Dept Kosong") : "";
+          fDept.innerText = mp.deptEntries.length + " Departemen (" + mp.mappedDeptTotal + " Pegawai) · Terbesar: " + topDept.name + " " + topDept.count + " (" + topPct + "%)" + extraUnassigned;
         }
       }
 
@@ -3688,7 +3872,8 @@
         var dLabels = [];
         var dData = [];
         var dColors = [];
-        var dHasValid = (mp.deptEntries.length > 0 && mp.total > 0);
+        var deptTotalValid = mp.mappedDeptTotal > 0 ? mp.mappedDeptTotal : 0;
+        var dHasValid = (mp.deptEntries.length > 0 && deptTotalValid > 0);
 
         if (!dHasValid) {
           dLabels = ["Belum Ada Data"];
@@ -3697,7 +3882,7 @@
         } else {
           for (var di = 0; di < mp.deptEntries.length; di++) {
             var de = mp.deptEntries[di];
-            var dPct = ((de.count / mp.total) * 100).toFixed(1);
+            var dPct = ((de.count / deptTotalValid) * 100).toFixed(1);
             dLabels.push(de.name + ": " + de.count + " (" + dPct + "%)");
             dData.push(de.count);
             dColors.push(DEPT_CHART_PALETTE[di % DEPT_CHART_PALETTE.length]);
@@ -3739,7 +3924,7 @@
               }),
               ptblSliceLabels: {
                 enabled: dHasValid,
-                total: mp.total,
+                total: deptTotalValid,
                 minAngle: 0.34,
                 valueFontSize: 12,
                 pctFontSize: 9,
@@ -3988,28 +4173,230 @@
       }
     }
 
+    function clearAnomalyUiState() {
+      var btnD = document.getElementById("btnHeaderAnomaly");
+      var btnM = document.getElementById("btnHeaderAnomalyMobile");
+      var badgeD = document.getElementById("badgeHeaderAnomaly");
+      var badgeM = document.getElementById("badgeHeaderAnomalyMobile");
+      var modal = document.getElementById("modalDbAnomaly");
+      var sumEl = document.getElementById("modalAnomalySummary");
+      var badgesEl = document.getElementById("modalAnomalyBadges");
+      var bodyEl = document.getElementById("modalAnomalyBody");
+
+      if (btnD) { btnD.classList.add("hidden"); btnD.classList.remove("flex"); }
+      if (btnM) { btnM.classList.add("hidden"); btnM.classList.remove("flex"); }
+      if (badgeD) badgeD.innerText = "0";
+      if (badgeM) badgeM.innerText = "0";
+      if (modal) modal.classList.add("hidden");
+      if (sumEl) sumEl.innerText = "";
+      if (badgesEl) badgesEl.innerHTML = "";
+      if (bodyEl) bodyEl.innerHTML = "";
+      appState._anomalyCount = 0;
+    }
+
+    function openModalDbAnomaly() {
+      // Guard Otorisasi: hanya pengguna berwenang (GAS workspace atau sesi PIN aktif) yang dapat membuka detail anomali
+      if (!isGasEnvironment() && !appState.isGAS && !appState.authToken) {
+        clearAnomalyUiState();
+        return;
+      }
+      if (!appState._anomalyCount || appState._anomalyCount <= 0) return;
+      var modal = document.getElementById("modalDbAnomaly");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closeModalDbAnomaly() {
+      var modal = document.getElementById("modalDbAnomaly");
+      if (modal) modal.classList.add("hidden");
+    }
+
+    document.addEventListener("keydown", function (e) {
+      if (e && e.key === "Escape") {
+        var modal = document.getElementById("modalDbAnomaly");
+        if (modal && !modal.classList.contains("hidden")) {
+          closeModalDbAnomaly();
+        }
+      }
+    });
+
+    /**
+     * Memperbarui Ikon Notifikasi Audit Anomali di Header (sebelah tombol Refresh) & isi Modal Detail:
+     * - Tersembunyi otomatis apabila 0 anomali atau sesi belum terautentikasi
+     * - Modal detail SELALU tertutup secara default; hanya tampil saat ikon header diklik
+     * - Menampilkan jenis kesalahan, NIK, nama/detail, dan nomor baris Google Sheets
+     */
+    function renderDatabaseAnomalyBanner(anomalies, validation) {
+      // Guard Otorisasi: hanya pengguna berwenang yang dapat melihat ikon & isi audit anomali
+      if (!isGasEnvironment() && !appState.isGAS && !appState.authToken) {
+        clearAnomalyUiState();
+        return;
+      }
+
+      var anom = anomalies || {};
+      var emptyDepts = Array.isArray(anom.emptyDepartments) ? anom.emptyDepartments : [];
+      var dupMaster = Array.isArray(anom.duplicateMasterNiks) ? anom.duplicateMasterNiks : [];
+      var invalidRows = Array.isArray(anom.invalidMasterRows) ? anom.invalidMasterRows : [];
+      var unmatchedAbs = Array.isArray(anom.unmatchedAttendance) ? anom.unmatchedAttendance : [];
+      var dupAbs = Array.isArray(anom.duplicateAttendance) ? anom.duplicateAttendance : [];
+
+      var totalIssueCount = emptyDepts.length + dupMaster.length + invalidRows.length + unmatchedAbs.length + dupAbs.length;
+      if (totalIssueCount === 0) {
+        clearAnomalyUiState();
+        return;
+      }
+
+      appState._anomalyCount = totalIssueCount;
+
+      var btnD = document.getElementById("btnHeaderAnomaly");
+      var btnM = document.getElementById("btnHeaderAnomalyMobile");
+      var badgeD = document.getElementById("badgeHeaderAnomaly");
+      var badgeM = document.getElementById("badgeHeaderAnomalyMobile");
+      var sumEl = document.getElementById("modalAnomalySummary");
+      var badgesEl = document.getElementById("modalAnomalyBadges");
+      var bodyEl = document.getElementById("modalAnomalyBody");
+
+      if (btnD) {
+        btnD.classList.remove("hidden");
+        btnD.classList.add("flex");
+        btnD.title = "Audit Anomali Database (" + totalIssueCount + " temuan) — Klik untuk melihat detail";
+      }
+      if (btnM) {
+        btnM.classList.remove("hidden");
+        btnM.classList.add("flex");
+        btnM.title = "Audit Anomali Database (" + totalIssueCount + " temuan)";
+      }
+      if (badgeD) badgeD.innerText = String(totalIssueCount);
+      if (badgeM) badgeM.innerText = String(totalIssueCount);
+
+      if (sumEl) {
+        sumEl.innerText = "Ditemukan " + totalIssueCount + " anomali database pada Google Sheets (diisolasi otomatis dari manpower aktif).";
+      }
+
+      var badges = [];
+      var sections = [];
+
+      function buildAnomalyGroupHtml(title, subtitle, accentClass, itemsHtml) {
+        return '<div class="rounded-xl border border-slate-200 dark:border-slate-700/80 overflow-hidden bg-white dark:bg-slate-900">' +
+          '<div class="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 ' + accentClass + '">' +
+          '<div>' +
+          '<p class="font-bold text-xs">' + escapeHtml(title) + '</p>' +
+          '<p class="text-[11px] opacity-80">' + escapeHtml(subtitle) + '</p>' +
+          '</div>' +
+          '</div>' +
+          '<div class="divide-y divide-slate-100 dark:divide-slate-800">' + itemsHtml + '</div>' +
+          '</div>';
+      }
+
+      function buildAnomalyRowHtml(errorType, nikVal, infoText, sheetLabel, rowNum) {
+        return '<div class="px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 hover:bg-slate-50 dark:hover:bg-slate-800/40">' +
+          '<div class="min-w-0">' +
+          '<div class="flex flex-wrap items-center gap-1.5">' +
+          '<span class="font-mono font-bold text-slate-800 dark:text-slate-100">NIK: ' + escapeHtml(nikVal || "(kosong)") + '</span>' +
+          '<span class="text-slate-400 dark:text-slate-600">·</span>' +
+          '<span class="font-semibold text-slate-700 dark:text-slate-200">' + escapeHtml(infoText || "-") + '</span>' +
+          '</div>' +
+          '<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">' + escapeHtml(errorType) + '</p>' +
+          '</div>' +
+          '<span class="self-start sm:self-center shrink-0 inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-mono font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700">' +
+          escapeHtml(sheetLabel) + ' · Baris ' + escapeHtml(String(rowNum || "-")) +
+          '</span>' +
+          '</div>';
+      }
+
+      if (emptyDepts.length > 0) {
+        badges.push('<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-800">Departemen Kosong: ' + emptyDepts.length + '</span>');
+        var rowsED = emptyDepts.map(function (it) {
+          return buildAnomalyRowHtml("Departemen kosong (tidak dijadikan \"Umum\")", it.karyawanId, it.nama + (it.jabatan && it.jabatan !== "-" ? " (" + it.jabatan + ")" : ""), "DataKaryawan", it.rowIndex);
+        }).join('');
+        sections.push(buildAnomalyGroupHtml(
+          "Departemen Kosong pada DataKaryawan (" + emptyDepts.length + ")",
+          "Karyawan valid tanpa nilai Departemen; tidak dikelompokkan otomatis sebagai \"Umum\".",
+          "bg-amber-50 dark:bg-amber-950/40 text-amber-900 dark:text-amber-200",
+          rowsED
+        ));
+      }
+
+      if (dupMaster.length > 0) {
+        badges.push('<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-800 dark:text-rose-300 border border-rose-300 dark:border-rose-800">NIK Duplikat Master: ' + dupMaster.length + '</span>');
+        var rowsDM = dupMaster.map(function (it) {
+          return buildAnomalyRowHtml("NIK duplikat (sama dengan baris " + it.firstRowIndex + ", diabaikan untuk cegah double counting)", it.karyawanId, it.nama, "DataKaryawan", it.rowIndex);
+        }).join('');
+        sections.push(buildAnomalyGroupHtml(
+          "NIK Duplikat pada DataKaryawan (" + dupMaster.length + ")",
+          "Hanya entri pertama yang dihitung sebagai manpower aktif.",
+          "bg-rose-50 dark:bg-rose-950/40 text-rose-900 dark:text-rose-200",
+          rowsDM
+        ));
+      }
+
+      if (invalidRows.length > 0) {
+        badges.push('<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">Baris Tidak Valid Master: ' + invalidRows.length + '</span>');
+        var rowsIR = invalidRows.map(function (it) {
+          return buildAnomalyRowHtml(it.reason || "NIK atau Nama Karyawan tidak valid", it.karyawanId, it.nama, "DataKaryawan", it.rowIndex);
+        }).join('');
+        sections.push(buildAnomalyGroupHtml(
+          "Baris Tanpa NIK / Nama Valid pada DataKaryawan (" + invalidRows.length + ")",
+          "Baris tidak lengkap diabaikan dari populasi manpower aktif.",
+          "bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200",
+          rowsIR
+        ));
+      }
+
+      if (unmatchedAbs.length > 0) {
+        badges.push('<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-100 dark:bg-orange-950/70 text-orange-800 dark:text-orange-300 border border-orange-300 dark:border-orange-800">Absensi Tanpa Master NIK: ' + unmatchedAbs.length + '</span>');
+        var rowsUA = unmatchedAbs.map(function (it) {
+          return buildAnomalyRowHtml("NIK tidak ditemukan di DataKaryawan (Periode " + (it.periode || "-") + ")", it.karyawanId, it.nama + (it.departemen ? " · Dept Absensi: " + it.departemen : ""), "LogAbsensi", it.rowIndex);
+        }).join('');
+        sections.push(buildAnomalyGroupHtml(
+          "LogAbsensi Tanpa Master NIK (" + unmatchedAbs.length + ")",
+          "Dikeluarkan dari manpower aktif & ATR; tetap tersimpan historis di sheet LogAbsensi.",
+          "bg-orange-50 dark:bg-orange-950/40 text-orange-900 dark:text-orange-200",
+          rowsUA
+        ));
+      }
+
+      if (dupAbs.length > 0) {
+        badges.push('<span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-200 border border-slate-300 dark:border-slate-700">Duplikat LogAbsensi: ' + dupAbs.length + '</span>');
+        var rowsDA = dupAbs.map(function (it) {
+          return buildAnomalyRowHtml("Duplikat NIK pada periode sama (" + (it.periode || "-") + ")", it.karyawanId, "Dideduplikasi otomatis", "LogAbsensi", it.rowIndex);
+        }).join('');
+        sections.push(buildAnomalyGroupHtml(
+          "Duplikat Baris LogAbsensi (" + dupAbs.length + ")",
+          "Baris ganda pada periode yang sama diabaikan agar tidak terjadi double counting.",
+          "bg-slate-100 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200",
+          rowsDA
+        ));
+      }
+
+      if (badgesEl) badgesEl.innerHTML = badges.join('');
+      if (bodyEl) bodyEl.innerHTML = sections.join('');
+    }
+
     /**
      * RENDER 1: DASHBOARD & MONITORING ATTENDANCE RATIO KARYAWAN
      */
     function renderDashboard() {
       var d = appState.dashboardData;
       if (d && d.summary) {
-        // Summary KPI selalu berbasis keseluruhan data periode terpilih (BUKAN Top 5 atau hasil filter)
+        // Summary KPI selalu berbasis keseluruhan populasi DataKaryawan pada periode terpilih (BUKAN Top 5 atau hasil filter)
         document.getElementById("statTotalKaryawan").innerText = d.summary.totalKaryawan;
-        document.getElementById("statAvgRatio").innerText = d.summary.avgRatio + "%";
+        var hasValidAvg = (d.summary.avgRatio !== null && d.summary.avgRatio !== undefined && d.summary.avgRatio !== "" && (d.summary.validRatioCount === undefined || d.summary.validRatioCount > 0));
+        document.getElementById("statAvgRatio").innerText = hasValidAvg ? (d.summary.avgRatio + "%") : "N/A";
         document.getElementById("statKritisCount").innerText = d.summary.countKritis;
         document.getElementById("statTotalRaport").innerText = d.summary.totalRaport;
       }
 
+      renderDatabaseAnomalyBanner(d ? d.dataAnomalies : null, d ? d.manpowerValidation : null);
+
       var masterRows = buildDashboardMasterList();
 
-      // Populate filter dropdown departemen dari seluruh database
+      // Populate filter dropdown departemen dari seluruh database DataKaryawan
       populateDashboardDeptFilter(masterRows);
 
       // Jalankan filter / render Top 5 default
       onFilterDashboardChange();
 
-      // Render Ringkasan Departemen (Hanya departemen valid dengan count > 0)
+      // Render Ringkasan Departemen (Hanya departemen valid dari DataKaryawan dengan count > 0)
       var deptList = (d && d.deptSummary) ? d.deptSummary : [];
       var tbodyDept = document.getElementById("tbodyDeptList");
 
@@ -4027,7 +4414,8 @@
       } else {
         var deptHtml = cleanDeptList.map(function (dInfo) {
           var deptEsc = escapeJsStr(dInfo.name);
-          var hasRatio = parseFloat(dInfo.avgRatio) > 0 || (dInfo.withinCount || 0) > 0 || (dInfo.belowCount || 0) > 0;
+          var hasRatio = (dInfo.avgRatio !== null && dInfo.avgRatio !== undefined && dInfo.avgRatio !== "" && String(dInfo.avgRatio).toUpperCase() !== "N/A") &&
+            (dInfo.validRatioCount !== undefined ? (dInfo.validRatioCount > 0) : (parseFloat(dInfo.avgRatio) > 0 || (dInfo.withinCount || 0) > 0 || (dInfo.belowCount || 0) > 0));
           var ratioDisplay = hasRatio ? (escapeHtml(dInfo.avgRatio) + '%') : 'N/A';
           var statusBadge = !hasRatio
             ? '<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700">Belum Ada Data</span>'
@@ -4604,7 +4992,7 @@
     }
 
             /**
-             * RENDER 2: TABEL REKAP & INPUT ABSENSI (SESUAI LOGABSENSI)
+             * RENDER 2: TABEL REKAP & INPUT ABSENSI (100% POPULASI DATAKARYAWAN + LOGABSENSI)
              * Menggunakan Batch DOM Insertion
              */
             function renderAbsensiTable() {
@@ -4612,30 +5000,60 @@
               var statusFilter = document.getElementById("filterAbsensiStatus").value;
               var searchKey = document.getElementById("searchAbsensi").value.toLowerCase().trim();
 
-              var filtered = appState.absensi.filter(function (a) {
+              var hasMasterIndex = Object.keys(appState.karyawanMap || {}).length > 0;
+
+              var normalizedRows = (appState.absensi || []).reduce(function (acc, a) {
+                var aNikKey = normalizeNik(a.karyawanId);
+                var masterRef = aNikKey ? appState.karyawanMap[aNikKey] : null;
+                // Jika master index tersedia, pastikan NIK yatim tidak masuk populasi aktif
+                if (hasMasterIndex && !masterRef) return acc;
+
                 var aKey = a.periodeKey || a.periode;
                 var matchPeriode = !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
-                var matchDept = !deptFilter || a.departemen === deptFilter;
-                var matchStatus = !statusFilter || a.statusRasio === statusFilter;
+                if (!matchPeriode) return acc;
+
+                var effNama = (masterRef && masterRef.nama) ? masterRef.nama : (a.nama || "");
+                var effDept = masterRef ? sanitizeDeptName(masterRef.departemen) : sanitizeDeptName(a.departemen);
+                var effJab = (masterRef && masterRef.jabatan) ? masterRef.jabatan : (a.jabatan || "");
+                var effId = (masterRef && masterRef.id) ? masterRef.id : cleanNikDisplay(a.karyawanId);
+
+                var hasValidAtr = isValidAttendanceDenominator(a);
+                var effStatus = !hasValidAtr ? "Belum Ada Data" : (parseFloat(a.ratio) < 98.0 ? "Below Standard" : "Within Standard");
+
+                var matchDept = !deptFilter || effDept === deptFilter;
+                var matchStatus = !statusFilter || effStatus === statusFilter;
                 var matchSearch = !searchKey || (
-                  (a.nama && a.nama.toLowerCase().includes(searchKey)) ||
-                  (a.karyawanId && a.karyawanId.toLowerCase().includes(searchKey))
+                  effNama.toLowerCase().indexOf(searchKey) !== -1 ||
+                  effId.toLowerCase().indexOf(searchKey) !== -1
                 );
-                return matchPeriode && matchDept && matchStatus && matchSearch;
-              });
+
+                if (matchDept && matchStatus && matchSearch) {
+                  acc.push(Object.assign({}, a, {
+                    karyawanId: effId,
+                    nama: effNama,
+                    departemen: effDept,
+                    jabatan: effJab,
+                    statusRasio: effStatus
+                  }));
+                }
+                return acc;
+              }, []);
 
               var tbody = document.getElementById("tbodyAbsensi");
 
-              if (filtered.length === 0) {
+              if (normalizedRows.length === 0) {
                 tbody.innerHTML = '<tr><td colspan="13" class="py-8 text-center text-xs text-slate-400 dark:text-slate-500">Belum ada data presensi untuk filter atau periode terpilih (' + escapeHtml(appState.selectedPeriode || "") + ').</td></tr>';
                 return;
               }
 
-              var rowsHtml = filtered.map(function (a) {
+              var rowsHtml = normalizedRows.map(function (a) {
                 var hasValidAtr = isValidAttendanceDenominator(a);
                 var ratioVal = hasValidAtr ? parseFloat(a.ratio) : null;
                 var isBelow = hasValidAtr && ratioVal < 98.0;
                 var kidEsc = escapeJsStr(a.karyawanId);
+                var deptHtml = a.departemen
+                  ? '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(a.departemen) + '</p>'
+                  : '<p class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">Departemen Kosong</p>';
 
                 return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">' +
                   '<td class="py-3.5 px-4">' +
@@ -4643,8 +5061,8 @@
                   '<p class="text-[11px] text-slate-400 dark:text-slate-500 font-mono">NIK: ' + escapeHtml(a.karyawanId) + '</p>' +
                   '</td>' +
                   '<td class="py-3.5 px-3 text-xs text-slate-600 dark:text-slate-300">' +
-                  '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(a.departemen) + '</p>' +
-                  '<p class="text-[11px] text-slate-400 dark:text-slate-500">' + escapeHtml(a.jabatan) + '</p>' +
+                  deptHtml +
+                  '<p class="text-[11px] text-slate-400 dark:text-slate-500">' + escapeHtml(a.jabatan || '-') + '</p>' +
                   '</td>' +
                   '<td class="py-3.5 px-2 text-center text-xs font-semibold text-slate-700 dark:text-slate-200">' + (parseInt(a.hariKerja, 10) || 0) + '</td>' +
                   '<td class="py-3.5 px-2 text-center text-xs font-semibold text-emerald-700 dark:text-emerald-400">' + (parseInt(a.hadir, 10) || 0) + '</td>' +
@@ -4709,7 +5127,15 @@
                 if (r.jenis === "SP2") badgeColor = "bg-orange-100 dark:bg-orange-950/70 text-orange-700 dark:text-orange-300 border-orange-300 dark:border-orange-800";
                 if (r.jenis === "SP3") badgeColor = "bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-300 dark:border-rose-800";
                 if (r.jenis === "Penarikan Komitmen") badgeColor = "bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-300 dark:border-emerald-800";
-                var rKidEsc = escapeJsStr(r.karyawanId);
+
+                // Prioritaskan identitas & organisasi aktual dari Single Source of Truth (DataKaryawan) via NIK
+                var rNikKey = normalizeNik(r.karyawanId);
+                var masterEmp = rNikKey ? appState.karyawanMap[rNikKey] : null;
+                var effId = masterEmp ? masterEmp.id : cleanNikDisplay(r.karyawanId);
+                var effNama = masterEmp ? masterEmp.nama : (r.nama || "-");
+                var effDept = masterEmp ? (sanitizeDeptName(masterEmp.departemen) || "-") : (sanitizeDeptName(r.departemen) || "-");
+                var effJab = masterEmp ? (masterEmp.jabatan || "-") : (r.jabatan || "-");
+                var rKidEsc = escapeJsStr(effId);
 
                 return '<div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm p-5 hover:border-slate-300 dark:hover:border-slate-700 transition">' +
                   '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 dark:border-slate-800 pb-3">' +
@@ -4718,8 +5144,8 @@
                   escapeHtml(r.jenis) +
                   '</span>' +
                   '<div>' +
-                  '<h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(r.nama) + ' <span class="text-xs font-normal text-slate-400 dark:text-slate-500 font-mono">(ID: ' + escapeHtml(r.karyawanId) + ' - ' + escapeHtml(r.departemen) + ')</span></h4>' +
-                  '<p class="text-[11px] text-slate-400 dark:text-slate-500">Jabatan: ' + escapeHtml(r.jabatan) + ' | Tanggal Tindakan: ' + escapeHtml(r.tanggal) + '</p>' +
+                  '<h4 class="text-sm font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(effNama) + ' <span class="text-xs font-normal text-slate-400 dark:text-slate-500 font-mono">(ID: ' + escapeHtml(effId) + ' - ' + escapeHtml(effDept) + ')</span></h4>' +
+                  '<p class="text-[11px] text-slate-400 dark:text-slate-500">Jabatan: ' + escapeHtml(effJab) + ' | Tanggal Tindakan: ' + escapeHtml(r.tanggal) + '</p>' +
                   '</div>' +
                   '</div>' +
                   '<div class="flex items-center space-x-2">' +
@@ -4777,11 +5203,15 @@
 
               var rowsHtml = filtered.map(function (k) {
                 var kIdEsc = escapeJsStr(k.id);
+                var cleanDeptK = sanitizeDeptName(k.departemen);
+                var deptCellHtml = cleanDeptK
+                  ? escapeHtml(cleanDeptK)
+                  : '<span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800">Departemen Kosong</span>';
                 return '<tr class="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition">' +
                   '<td class="py-3.5 px-4 text-xs font-mono font-bold text-slate-700 dark:text-slate-200">' + escapeHtml(k.id) + '</td>' +
                   '<td class="py-3.5 px-4 text-xs font-bold text-slate-800 dark:text-slate-100">' + escapeHtml(k.nama) + '</td>' +
                   '<td class="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">' + escapeHtml(k.jabatan) + '</td>' +
-                  '<td class="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">' + escapeHtml(k.departemen) + '</td>' +
+                  '<td class="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300">' + deptCellHtml + '</td>' +
                   '<td class="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400">' + escapeHtml(k.email || '-') + '</td>' +
                   '<td class="py-3.5 px-4 text-xs text-slate-500 dark:text-slate-400 font-mono">' + escapeHtml(k.telepon || '-') + '</td>' +
                   '<td class="py-3.5 px-4 text-xs text-slate-600 dark:text-slate-300 font-medium">' + escapeHtml(k.masaKerja || '-') + '</td>' +
@@ -4819,26 +5249,26 @@
               // Pastikan data master karyawan, raport, dan absensi periode termuat jika user langsung cetak dari Dashboard
               var fetchTasks = [];
               if (!appState.loadedTabs.karyawan) {
+                var bypassK = !!(appState.forceFreshTabs && appState.forceFreshTabs.karyawan);
                 fetchTasks.push(
-                  callApi("employees").then(function (resK) {
+                  callApi("employees", { params: { bypassCache: bypassK ? "true" : "false" } }).then(function (resK) {
                     if (resK && resK.success && Array.isArray(resK.data)) {
                       appState.karyawan = resK.data;
-                      appState.karyawan.forEach(function (item) {
-                        appState.karyawanMap[item.id] = item;
-                        var nId = normalizeNik(item.id);
-                        if (nId) appState.karyawanMap[nId] = item;
-                      });
+                      rebuildKaryawanMap(appState.karyawan, false);
                       appState.loadedTabs.karyawan = true;
+                      if (appState.forceFreshTabs) appState.forceFreshTabs.karyawan = false;
                     }
                   }).catch(function (err) { console.warn("Sync employees for PDF:", err); })
                 );
               }
               if (!appState.loadedTabs.raport) {
+                var bypassR = !!(appState.forceFreshTabs && appState.forceFreshTabs.raport);
                 fetchTasks.push(
-                  callApi("reports").then(function (resR) {
+                  callApi("reports", { params: { bypassCache: bypassR ? "true" : "false" } }).then(function (resR) {
                     if (resR && resR.success && Array.isArray(resR.data)) {
                       appState.raport = resR.data;
                       appState.loadedTabs.raport = true;
+                      if (appState.forceFreshTabs) appState.forceFreshTabs.raport = false;
                     }
                   }).catch(function (err) { console.warn("Sync reports for PDF:", err); })
                 );
@@ -4852,11 +5282,13 @@
               }));
 
               if (!hasAbsInState && !appState.loadedTabs.absensi) {
+                var bypassA = !!(appState.forceFreshTabs && appState.forceFreshTabs.absensi);
                 fetchTasks.push(
-                  callApi("attendance", { params: { periode: appState.selectedPeriode } }).then(function (resA) {
+                  callApi("attendance", { params: { periode: appState.selectedPeriode, bypassCache: bypassA ? "true" : "false" } }).then(function (resA) {
                     if (resA && resA.success && Array.isArray(resA.data)) {
                       appState.absensi = resA.data;
                       appState.loadedTabs.absensi = true;
+                      if (appState.forceFreshTabs) appState.forceFreshTabs.absensi = false;
                     }
                   }).catch(function (err) { console.warn("Sync attendance for PDF:", err); })
                 );
@@ -5418,13 +5850,13 @@
               btn.disabled = true;
               btn.innerText = "Menyimpan...";
 
-              var targetKId = document.getElementById("formAbsensiKaryawan").value;
-              var kRef = appState.karyawanMap[targetKId] || {};
+              var targetKId = cleanNikDisplay(document.getElementById("formAbsensiKaryawan").value);
+              var kRef = appState.karyawanMap[normalizeNik(targetKId)] || appState.karyawanMap[targetKId] || {};
 
               var payload = {
                 karyawanId: targetKId,
                 nama: kRef.nama || "",
-                departemen: kRef.departemen || "",
+                departemen: sanitizeDeptName(kRef.departemen),
                 jabatan: kRef.jabatan || "",
                 periode: document.getElementById("formAbsensiPeriode").value,
                 hariKerja: parseInt(document.getElementById("formAbsensiHariKerja").value, 10) || 0,
@@ -5447,8 +5879,10 @@
                   closeModalAbsensi();
                   showToast(res.message || "Presensi berhasil disimpan!", "success");
                   var savedData = res.data || payload;
+                  var savedNik = normalizeNik(savedData.karyawanId);
                   var idx = appState.absensi.findIndex(function (a) {
-                    return a.karyawanId === savedData.karyawanId && a.periode === savedData.periode;
+                    var aKey = a.periodeKey || a.periode;
+                    return normalizeNik(a.karyawanId) === savedNik && (aKey === savedData.periode || a.periode === savedData.periode || aKey === appState.selectedPeriode);
                   });
                   if (idx >= 0) {
                     appState.absensi[idx] = savedData;
@@ -5458,6 +5892,7 @@
                   renderAbsensiTable();
                   // Invalidate and refresh dashboard metrics
                   appState.loadedTabs.dashboard = false;
+                  appState.forceFreshTabs.absensi = true;
                   loadDashboardData(true);
                 } else {
                   showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
@@ -5471,7 +5906,12 @@
             }
 
     function editAbsensi(karyawanId) {
-              var item = appState.absensi.find(function (a) { return a.karyawanId === karyawanId && a.periode === appState.selectedPeriode; });
+              var targetNik = normalizeNik(karyawanId);
+              var item = appState.absensi.find(function (a) {
+                var aKey = a.periodeKey || a.periode;
+                return normalizeNik(a.karyawanId) === targetNik &&
+                  (!appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode);
+              });
               if (item) openModalAbsensi(item);
             }
 
@@ -5523,14 +5963,14 @@
               btn.disabled = true;
               btn.innerText = "Menyimpan...";
 
-              var targetKId = document.getElementById("formRaportKaryawan").value;
-              var kRef = appState.karyawanMap[targetKId] || {};
+              var targetKId = cleanNikDisplay(document.getElementById("formRaportKaryawan").value);
+              var kRef = appState.karyawanMap[normalizeNik(targetKId)] || appState.karyawanMap[targetKId] || {};
 
               var payload = {
                 rowIndex: document.getElementById("formRaportRowIndex").value,
                 karyawanId: targetKId,
                 nama: kRef.nama || "",
-                departemen: kRef.departemen || "",
+                departemen: sanitizeDeptName(kRef.departemen),
                 jabatan: kRef.jabatan || "",
                 jenis: document.getElementById("formRaportJenis").value,
                 tanggal: document.getElementById("formRaportTanggal").value,
@@ -5550,7 +5990,8 @@
                 if (res && res.success) {
                   closeModalRaport();
                   showToast(res.message || "Raport disiplin berhasil disimpan!", "success");
-                  loadTabData("raport");
+                  appState.forceFreshTabs.raport = true;
+                  loadTabData("raport", null, true);
                   appState.loadedTabs.dashboard = false;
                   loadDashboardData(true);
                 } else {
@@ -5565,7 +6006,8 @@
             }
 
     function editRaport(karyawanId) {
-              var item = appState.raport.find(function (r) { return r.karyawanId === karyawanId; });
+              var targetNik = normalizeNik(karyawanId);
+              var item = appState.raport.find(function (r) { return normalizeNik(r.karyawanId) === targetNik; });
               if (item) openModalRaport(item);
             }
 
@@ -5612,16 +6054,16 @@
               btn.innerText = "Menyimpan...";
 
               var payload = {
-                id: document.getElementById("formKaryawanId").value,
-                nama: document.getElementById("formKaryawanNama").value,
+                id: cleanNikDisplay(document.getElementById("formKaryawanId").value),
+                nama: document.getElementById("formKaryawanNama").value.trim(),
                 gender: document.getElementById("formKaryawanGender").value,
-                jabatan: document.getElementById("formKaryawanJabatan").value,
-                departemen: document.getElementById("formKaryawanDept").value,
-                email: document.getElementById("formKaryawanEmail").value,
-                telepon: document.getElementById("formKaryawanTelepon").value,
+                jabatan: document.getElementById("formKaryawanJabatan").value.trim(),
+                departemen: sanitizeDeptName(document.getElementById("formKaryawanDept").value),
+                email: document.getElementById("formKaryawanEmail").value.trim(),
+                telepon: document.getElementById("formKaryawanTelepon").value.trim(),
                 status: document.getElementById("formKaryawanStatus").value,
-                tanggalBergabung: document.getElementById("formKaryawanTglGabung").value,
-                masaKerja: document.getElementById("formKaryawanMasaKerja").value
+                tanggalBergabung: document.getElementById("formKaryawanTglGabung").value.trim(),
+                masaKerja: document.getElementById("formKaryawanMasaKerja").value.trim()
               };
 
               try {
@@ -5634,15 +6076,18 @@
                   closeModalKaryawan();
                   showToast(res.message || "Data pegawai berhasil disimpan!", "success");
                   var savedEmp = res.data || payload;
-                  var idx = appState.karyawan.findIndex(function (k) { return k.id === savedEmp.id; });
+                  var normSavedId = normalizeNik(savedEmp.id);
+                  var idx = appState.karyawan.findIndex(function (k) { return normalizeNik(k.id) === normSavedId; });
                   if (idx >= 0) appState.karyawan[idx] = savedEmp;
                   else appState.karyawan.push(savedEmp);
-                  appState.karyawanMap[savedEmp.id] = savedEmp;
-                  var normSavedId = normalizeNik(savedEmp.id);
-                  if (normSavedId) appState.karyawanMap[normSavedId] = savedEmp;
+                  rebuildKaryawanMap(appState.karyawan, false);
                   populateDropdowns();
                   renderKaryawanTable();
+                  // Invalidasi seluruh tab terkait agar mutasi dept/jabatan/nama langsung sinkron
                   appState.loadedTabs.dashboard = false;
+                  appState.loadedTabs.absensi = false;
+                  appState.loadedTabs.raport = false;
+                  appState.forceFreshTabs = { absensi: true, raport: true, karyawan: false };
                   loadDashboardData(true);
                 } else {
                   showToast("Gagal simpan: " + (res ? res.message : "Error"), "error");
@@ -5656,25 +6101,32 @@
             }
 
     function editKaryawan(id) {
-              var item = appState.karyawanMap[id] || appState.karyawan.find(function (k) { return k.id === id; });
+              var targetNik = normalizeNik(id);
+              var item = appState.karyawanMap[targetNik] || appState.karyawanMap[id] || appState.karyawan.find(function (k) { return normalizeNik(k.id) === targetNik; });
               if (item) openModalKaryawan(item);
             }
 
     function confirmDeleteKaryawan(id) {
-              showConfirmModal("Hapus Pegawai", "Apakah Anda yakin ingin menghapus pegawai ID " + id + " dari master data?", async function () {
+              var cleanId = cleanNikDisplay(id);
+              var targetNik = normalizeNik(cleanId);
+              showConfirmModal("Hapus Pegawai", "Apakah Anda yakin ingin menghapus pegawai ID " + cleanId + " dari master data?", async function () {
                 try {
                   var res = await callApi("deleteKaryawan", {
                     method: "POST",
-                    payload: { karyawanId: id }
+                    payload: { karyawanId: cleanId }
                   });
 
                   if (res && res.success) {
-                    appState.karyawan = appState.karyawan.filter(function (k) { return k.id !== id; });
-                    delete appState.karyawanMap[id];
+                    appState.karyawan = appState.karyawan.filter(function (k) { return normalizeNik(k.id) !== targetNik; });
+                    appState.karyawanLookup = appState.karyawanLookup.filter(function (k) { return normalizeNik(k.id) !== targetNik; });
+                    rebuildKaryawanMap(appState.karyawan.length > 0 ? appState.karyawan : appState.karyawanLookup, false);
                     populateDropdowns();
                     renderKaryawanTable();
                     showToast("Pegawai berhasil dihapus dari Google Spreadsheet.", "success");
                     appState.loadedTabs.dashboard = false;
+                    appState.loadedTabs.absensi = false;
+                    appState.loadedTabs.raport = false;
+                    appState.forceFreshTabs = { absensi: true, raport: true, karyawan: false };
                     loadDashboardData(true);
                   } else {
                     showToast("Gagal hapus: " + (res ? res.message : "Error"), "error");

@@ -14,23 +14,47 @@
 
 const crypto = require('crypto');
 
-// Default secret salt jika HRIS_BACKEND_SECRET belum diset
-const BACKEND_SECRET = (process.env.HRIS_BACKEND_SECRET || 'ptbl-hris-backend-secret-2026').trim();
-const ACCESS_PIN = (process.env.HRIS_ACCESS_PIN || '2026').trim(); // Default PIN jika belum di-set di Vercel
+/**
+ * Fail-Closed Environment Readers (TANPA fallback default hardcoded)
+ * Seluruh akses ditolak apabila HRIS_BACKEND_SECRET atau HRIS_ACCESS_PIN belum disetel di Vercel Environment Variables.
+ */
+function getBackendSecret() {
+  return (process.env.HRIS_BACKEND_SECRET || '').trim();
+}
+
+function getAccessPin() {
+  return (process.env.HRIS_ACCESS_PIN || '').trim();
+}
+
+function timingSafeEqualsStr(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || !a || !b) return false;
+  try {
+    const bufA = Buffer.from(a);
+    const bufB = Buffer.from(b);
+    if (bufA.length !== bufB.length) return false;
+    return crypto.timingSafeEqual(bufA, bufB);
+  } catch (e) {
+    return false;
+  }
+}
 
 /**
  * Membuat Token Sesi HMAC Bertanda Tangan Waktu (Validitas 30 Hari)
  */
 function createSessionToken() {
+  const secret = getBackendSecret();
+  if (!secret) return null;
   const timestamp = Date.now().toString();
-  const signature = crypto.createHmac('sha256', BACKEND_SECRET).update(timestamp).digest('hex');
+  const signature = crypto.createHmac('sha256', secret).update(timestamp).digest('hex');
   return `${timestamp}.${signature}`;
 }
 
 /**
- * Memvalidasi Token Sesi HMAC
+ * Memvalidasi Token Sesi HMAC (Fail-Closed jika HRIS_BACKEND_SECRET belum disetel)
  */
 function verifySessionToken(token) {
+  const secret = getBackendSecret();
+  if (!secret) return false;
   if (!token || typeof token !== 'string') return false;
   const parts = token.split('.');
   if (parts.length !== 2) return false;
@@ -43,28 +67,22 @@ function verifySessionToken(token) {
   const maxAgeMs = 30 * 24 * 60 * 60 * 1000;
   if (Date.now() - timestamp > maxAgeMs) return false;
 
-  const expectedSig = crypto.createHmac('sha256', BACKEND_SECRET).update(timestampStr).digest('hex');
-  
-  // Timing-safe comparison untuk mencegah timing attacks
-  try {
-    const bufProvided = Buffer.from(providedSig);
-    const bufExpected = Buffer.from(expectedSig);
-    if (bufProvided.length !== bufExpected.length) return false;
-    return crypto.timingSafeEqual(bufProvided, bufExpected);
-  } catch (e) {
-    return false;
-  }
+  const expectedSig = crypto.createHmac('sha256', secret).update(timestampStr).digest('hex');
+  return timingSafeEqualsStr(providedSig, expectedSig);
 }
 
 /**
  * Main Handler Serverless Vercel
  */
 module.exports = async (req, res) => {
-  // 1. Set Security & CORS Headers
+  // 1. Set Security, Anti-Cache & CORS Headers
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, x-hris-auth');
   res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
 
   if (req.method === 'OPTIONS') {
     return res.status(200).end();
@@ -76,19 +94,30 @@ module.exports = async (req, res) => {
 
     // 2. Health Check / Status Ping
     if (action === 'ping' || action === 'status') {
-      const hasAppsScriptUrl = !!process.env.APPS_SCRIPT_URL;
-      const hasPinConfigured = !!process.env.HRIS_ACCESS_PIN;
+      const hasAppsScriptUrl = !!(process.env.APPS_SCRIPT_URL || '').trim();
+      const hasPinConfigured = !!getAccessPin();
+      const hasSecretConfigured = !!getBackendSecret();
       return res.status(200).json({
         success: true,
         message: 'HRIS Vercel Serverless Proxy is online.',
         serverTime: new Date().toISOString(),
-        configured: hasAppsScriptUrl,
-        pinProtected: hasPinConfigured
+        configured: hasAppsScriptUrl && hasPinConfigured && hasSecretConfigured,
+        pinProtected: hasPinConfigured && hasSecretConfigured
       });
     }
 
-    // 3. Endpoint Login / Autentikasi Pengguna (Layer 2)
+    // 3. Endpoint Login / Autentikasi Pengguna (Layer 2 — Fail-Closed)
     if (action === 'auth' || action === 'login') {
+      const validPin = getAccessPin();
+      const backendSecret = getBackendSecret();
+      if (!validPin || !backendSecret) {
+        return res.status(503).json({
+          success: false,
+          configured: false,
+          message: 'Akses ditolak: Konfigurasi keamanan server (HRIS_ACCESS_PIN / HRIS_BACKEND_SECRET) belum disetel di Vercel Environment Variables.'
+        });
+      }
+
       let inputPin = '';
       if (req.body) {
         let bodyData = req.body;
@@ -105,9 +134,15 @@ module.exports = async (req, res) => {
         });
       }
 
-      const validPin = (process.env.HRIS_ACCESS_PIN || ACCESS_PIN).trim();
-      if (inputPin === validPin) {
+      if (timingSafeEqualsStr(inputPin, validPin)) {
         const token = createSessionToken();
+        if (!token) {
+          return res.status(503).json({
+            success: false,
+            configured: false,
+            message: 'Akses ditolak: Gagal membuat token sesi karena HRIS_BACKEND_SECRET tidak valid.'
+          });
+        }
         return res.status(200).json({
           success: true,
           message: 'Autentikasi berhasil. Selamat datang di Portal HRIS ATR.',
@@ -121,13 +156,22 @@ module.exports = async (req, res) => {
       }
     }
 
-    // 4. Verifikasi Sesi Pengguna untuk Seluruh Operasi Data
+    // 4. Fail-Closed Security Check & Verifikasi Sesi Pengguna untuk Seluruh Operasi Data
+    const configuredPin = getAccessPin();
+    const backendSecret = getBackendSecret();
+    if (!configuredPin || !backendSecret) {
+      return res.status(503).json({
+        success: false,
+        configured: false,
+        authRequired: true,
+        message: 'Akses ditolak: Konfigurasi keamanan server (HRIS_ACCESS_PIN / HRIS_BACKEND_SECRET) belum disetel di Vercel Environment Variables.'
+      });
+    }
+
     const authHeader = req.headers['x-hris-auth'] || req.headers['authorization'] || url.searchParams.get('auth_token') || '';
     const cleanToken = authHeader.replace(/^Bearer\s+/i, '').trim();
 
-    // Jika HRIS_ACCESS_PIN diset dan token tidak valid -> Tolak request
-    const isPinActive = !!process.env.HRIS_ACCESS_PIN || ACCESS_PIN !== '';
-    if (isPinActive && !verifySessionToken(cleanToken)) {
+    if (!verifySessionToken(cleanToken)) {
       return res.status(401).json({
         success: false,
         authRequired: true,
@@ -146,7 +190,6 @@ module.exports = async (req, res) => {
     }
 
     // 6. Forward Request ke Google Apps Script Web App (Layer 1 Backend Security)
-    const backendSecret = (process.env.HRIS_BACKEND_SECRET || BACKEND_SECRET).trim();
 
     if (req.method === 'GET') {
       // Susun query parameters lengkap termasuk secret token
@@ -163,8 +206,10 @@ module.exports = async (req, res) => {
       const gasResponse = await fetch(targetUrl.toString(), {
         method: 'GET',
         redirect: 'follow',
+        cache: 'no-store',
         headers: {
-          'Accept': 'application/json'
+          'Accept': 'application/json',
+          'Cache-Control': 'no-cache'
         }
       });
 
