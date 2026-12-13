@@ -260,7 +260,7 @@
             <select id="filterPeriodeGlobal"
               class="bg-transparent text-xs text-emerald-400 font-bold focus:outline-none"
               onchange="onGlobalPeriodeChange()">
-              <option value="11-26" class="bg-slate-800 text-white">11-26 (Nov 2026)</option>
+              <option value="" class="bg-slate-800 text-white">Memuat periode...</option>
             </select>
           </div>
           <button onclick="fetchLatestData(true)" id="btnRefresh" title="Sinkronkan Data Spreadsheet"
@@ -320,7 +320,7 @@
           <select id="filterPeriodeMobile"
             class="bg-transparent text-[11px] text-emerald-400 font-bold focus:outline-none w-full"
             onchange="onMobilePeriodeChange()">
-            <option value="11-26" class="bg-slate-800 text-white">11-26</option>
+            <option value="" class="bg-slate-800 text-white">Memuat...</option>
           </select>
         </div>
         <button onclick="fetchLatestData(true)"
@@ -1533,9 +1533,13 @@
       karyawan: [],
       karyawanMap: {},       // Index O(1) berdasarkan ID
       absensi: [],
+      absensiPeriode: "",    // Periode terverifikasi dari appState.absensi (YYYY-MM)
       raport: [],
-      periods: ["11-26"],
-      selectedPeriode: "11-26",
+      periods: [],
+      selectedPeriode: "",   // Kosong saat awal agar backend otomatis memilih periode payroll berjalan (cutoff 21st)
+      dashboardPeriode: "",  // Periode terverifikasi dari appState.dashboardData (YYYY-MM)
+      _dashboardReqSeq: 0,
+      _tabReqSeq: 0,
       activeTab: "dashboard",
       dashboardData: null,
       karyawanLookup: [],
@@ -1786,10 +1790,12 @@
     function logoutUserSession() {
       appState.authToken = "";
       appState.dashboardData = null;
+      appState.dashboardPeriode = "";
       appState.karyawan = [];
       appState.karyawanMap = {};
       appState.karyawanLookup = [];
       appState.absensi = [];
+      appState.absensiPeriode = "";
       appState.raport = [];
       appState.loadedTabs = { dashboard: false, absensi: false, raport: false, karyawan: false };
       appState.forceFreshTabs = { absensi: true, raport: true, karyawan: true };
@@ -2316,10 +2322,13 @@
 
     /**
      * Mengambil Data Khusus Dashboard (Fast Initial Page Load via REST API)
+     * Dilindungi sequence guard (_dashboardReqSeq) agar respon periode lama tidak menimpa periode baru.
      */
-    async function loadDashboardData(isRefresh, callback) {
-      if (appState.isLoading) return;
+    async function loadDashboardData(isRefresh, callback, forcePeriodSwitch) {
+      if (appState.isLoading && !forcePeriodSwitch) return;
       appState.isLoading = true;
+      var reqSeq = ++appState._dashboardReqSeq;
+      var requestedPeriode = appState.selectedPeriode ? normalizePeriodKeyClient(appState.selectedPeriode) : "";
 
       var icon = document.getElementById("iconRefresh");
       var btn = document.getElementById("btnRefresh");
@@ -2327,26 +2336,45 @@
       if (btn) btn.disabled = true;
 
       try {
+        var reqParams = {
+          bypassCache: isRefresh ? "true" : "false"
+        };
+        if (requestedPeriode) {
+          reqParams.periode = requestedPeriode;
+        }
         var response = await callApi("dashboard", {
-          params: {
-            periode: appState.selectedPeriode,
-            bypassCache: isRefresh ? "true" : "false"
-          }
+          params: reqParams
         });
+
+        // Abaikan respon usang apabila pengguna sudah mengganti periode selama request berjalan
+        if (reqSeq !== appState._dashboardReqSeq) {
+          return;
+        }
 
         if (response && response.success) {
           var d = response.data;
+          var resolvedPeriode = normalizePeriodKeyClient(d.activePeriodeKey || d.defaultPeriode || requestedPeriode);
           appState.dashboardData = d;
+          appState.dashboardPeriode = resolvedPeriode;
+
           if (d.periods && d.periods.length > 0) {
             appState.periods = d.periods;
-            var matchPeriod = appState.periods.some(function (p) {
-              return (typeof p === 'object' && p !== null) ? (p.key === appState.selectedPeriode) : (p === appState.selectedPeriode);
-            });
-            if (!appState.selectedPeriode || !matchPeriod) {
-              var defP = d.defaultPeriode || d.periods[0];
-              appState.selectedPeriode = (typeof defP === 'object' && defP !== null) ? (defP.key || defP.label) : defP;
-            }
           }
+          if (resolvedPeriode) {
+            appState.selectedPeriode = resolvedPeriode;
+          } else if (d.periods && d.periods.length > 0) {
+            var firstP = d.periods[0];
+            appState.selectedPeriode = normalizePeriodKeyClient((typeof firstP === 'object' && firstP !== null) ? (firstP.key || firstP.label) : firstP);
+            appState.dashboardPeriode = appState.selectedPeriode;
+          }
+
+          // Pastikan appState.absensi tidak menyimpan data dari periode berbeda
+          if (appState.absensiPeriode && appState.absensiPeriode !== appState.selectedPeriode) {
+            appState.absensi = [];
+            appState.absensiPeriode = "";
+            appState.loadedTabs.absensi = false;
+          }
+
           appState.karyawanLookup = Array.isArray(d.karyawanLookup) ? d.karyawanLookup : [];
           rebuildKaryawanMap(appState.karyawanLookup, !isRefresh && appState.loadedTabs.karyawan);
 
@@ -2369,6 +2397,7 @@
           renderEmptyDashboardState(errMsg);
         }
       } catch (err) {
+        if (reqSeq !== appState._dashboardReqSeq) return;
         console.error("Dashboard error:", err);
         if (err.isAuthError || (err.message && (err.message.indexOf("PIN") !== -1 || err.message.indexOf("Autentikasi") !== -1 || err.message.indexOf("Sesi") !== -1))) {
           renderEmptyDashboardState("Memerlukan PIN Akses HRD untuk memuat data.");
@@ -2377,9 +2406,11 @@
           renderEmptyDashboardState(err.message);
         }
       } finally {
-        appState.isLoading = false;
-        if (icon) icon.classList.remove("animate-spin");
-        if (btn) btn.disabled = false;
+        if (reqSeq === appState._dashboardReqSeq) {
+          appState.isLoading = false;
+          if (icon) icon.classList.remove("animate-spin");
+          if (btn) btn.disabled = false;
+        }
       }
     }
 
@@ -2387,12 +2418,14 @@
      * Lazy Load Data Spesifik Tab saat Dibuka (On-Demand Fetching via REST API)
      */
     async function loadTabData(tabName, callback, forceBypassCache) {
-      if (appState.isLoading) return;
+      if (appState.isLoading && !forceBypassCache) return;
       appState.isLoading = true;
+      var tabSeq = ++appState._tabReqSeq;
       var shouldBypass = !!(forceBypassCache || (appState.forceFreshTabs && appState.forceFreshTabs[tabName]));
 
       try {
         if (tabName === "absensi") {
+          var reqPeriodeKey = normalizePeriodKeyClient(appState.selectedPeriode);
           var tbody = document.getElementById("tbodyAbsensi");
           if (tbody) {
             tbody.innerHTML = '<tr><td colspan="13" class="py-12 text-center text-xs text-slate-400 dark:text-slate-500"><div class="inline-flex items-center space-x-2"><svg class="w-5 h-5 animate-spin text-emerald-500" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path></svg><span>Memuat data rekap presensi & ATR real dari Google Spreadsheet...</span></div></td></tr>';
@@ -2400,13 +2433,19 @@
 
           var res = await callApi("attendance", {
             params: {
-              periode: appState.selectedPeriode,
+              periode: reqPeriodeKey,
               bypassCache: shouldBypass ? "true" : "false"
             }
           });
 
+          // Tolak respon usang jika periode sudah berpindah
+          if (tabSeq !== appState._tabReqSeq || normalizePeriodKeyClient(appState.selectedPeriode) !== reqPeriodeKey) {
+            return;
+          }
+
           if (res && res.success) {
             appState.absensi = res.data || [];
+            appState.absensiPeriode = reqPeriodeKey;
             appState.loadedTabs.absensi = true;
             if (appState.forceFreshTabs) appState.forceFreshTabs.absensi = false;
             renderAbsensiTable();
@@ -2486,8 +2525,10 @@
       appState.karyawanMap = {};
       appState.karyawanLookup = [];
       appState.absensi = [];
+      appState.absensiPeriode = "";
       appState.raport = [];
       appState.dashboardData = null;
+      appState.dashboardPeriode = "";
 
       appState.loadedTabs.dashboard = false;
       appState.loadedTabs.absensi = false;
@@ -2558,23 +2599,30 @@
     }
 
     /**
-     * Filter Periode Global Berubah (Desktop & Mobile Tersinkronisasi)
+     * Filter Periode Global Berubah (Desktop & Mobile Tersinkronisasi, Anti-Lintas-Periode)
      */
     function applyPeriodeChange(val) {
       if (!val) return;
-      appState.selectedPeriode = val;
+      var normVal = normalizePeriodKeyClient(val) || String(val).trim();
+      appState.selectedPeriode = normVal;
       var selDesktop = document.getElementById("filterPeriodeGlobal");
       var selMobile = document.getElementById("filterPeriodeMobile");
-      if (selDesktop && selDesktop.value !== val) selDesktop.value = val;
-      if (selMobile && selMobile.value !== val) selMobile.value = val;
+      if (selDesktop && selDesktop.value !== normVal) selDesktop.value = normVal;
+      if (selMobile && selMobile.value !== normVal) selMobile.value = normVal;
 
+      // Bersihkan segera cache absensi & dashboard periode lama agar tidak pernah bocor ke periode baru
+      appState.absensi = [];
+      appState.absensiPeriode = "";
+      appState.dashboardData = null;
+      appState.dashboardPeriode = "";
       appState.loadedTabs.dashboard = false;
       appState.loadedTabs.absensi = false;
+
       loadDashboardData(false, function () {
         if (appState.activeTab === "absensi") {
-          loadTabData("absensi");
+          loadTabData("absensi", null, true);
         }
-      });
+      }, true);
     }
 
     function onGlobalPeriodeChange() {
@@ -2600,18 +2648,26 @@
      */
     function populateDropdowns() {
       // 1. Dropdown Periode Global di Navbar (Desktop & Mobile)
+      var normSelectedP = normalizePeriodKeyClient(appState.selectedPeriode);
       var optionsP = appState.periods.map(function (p) {
-        var pKey = (typeof p === 'object' && p !== null) ? (p.key || p.label) : p;
-        var pLabel = (typeof p === 'object' && p !== null) ? (p.label || p.key) : p;
-        var isSelected = (pKey === appState.selectedPeriode || pLabel === appState.selectedPeriode);
+        var rawPKey = (typeof p === 'object' && p !== null) ? (p.key || p.label) : p;
+        var pKey = normalizePeriodKeyClient(rawPKey) || rawPKey;
+        var pLabel = (typeof p === 'object' && p !== null) ? (p.label || pKey) : p;
+        var isSelected = (pKey === normSelectedP || pLabel === appState.selectedPeriode);
         return '<option value="' + escapeHtml(pKey) + '" class="bg-slate-800 text-white"' + (isSelected ? ' selected' : '') + '>' + escapeHtml(pLabel) + '</option>';
       }).join('');
 
       var selP = document.getElementById("filterPeriodeGlobal");
-      if (selP) selP.innerHTML = optionsP;
+      if (selP && optionsP) {
+        selP.innerHTML = optionsP;
+        if (normSelectedP) selP.value = normSelectedP;
+      }
 
       var selPMobile = document.getElementById("filterPeriodeMobile");
-      if (selPMobile) selPMobile.innerHTML = optionsP;
+      if (selPMobile && optionsP) {
+        selPMobile.innerHTML = optionsP;
+        if (normSelectedP) selPMobile.value = normSelectedP;
+      }
 
       // Gunakan karyawanLookup atau master karyawan
       var empList = (appState.karyawanLookup && appState.karyawanLookup.length > 0) ? appState.karyawanLookup : appState.karyawan;
@@ -2673,6 +2729,154 @@
     function normalizeNik(id) {
       var clean = cleanNikDisplay(id);
       return clean ? clean.toUpperCase() : "";
+    }
+
+    /**
+     * Normalisasi Format Periode Apapun di Frontend ke Key Standar "YYYY-MM"
+     * Mendukung: "2026-12", "2026-12-01", "01/12/2026", "12-26", "Desember-26", "Des-26", "Dec-26", "Desember 2026", Date
+     */
+    function normalizePeriodKeyClient(rawVal) {
+      if (rawVal === undefined || rawVal === null) return "";
+      if (Object.prototype.toString.call(rawVal) === "[object Date]" && !isNaN(rawVal.getTime())) {
+        var dy = rawVal.getFullYear();
+        var dm = rawVal.getMonth() + 1;
+        return dy + "-" + (dm < 10 ? "0" : "") + dm;
+      }
+      if (typeof rawVal === "object" && rawVal !== null) {
+        rawVal = rawVal.key || rawVal.periodeKey || rawVal.label || rawVal.raw || "";
+      }
+      var str = String(rawVal).trim();
+      if (!str) return "";
+
+      var year = 0;
+      var month = 0;
+
+      // 1. ISO YYYY-MM atau YYYY-MM-DD
+      var mIso = str.match(/^(\d{4})[-/.](\d{1,2})(?:[-/.](\d{1,2}))?(?:\s+.*)?$/);
+      if (mIso) {
+        var isoM = parseInt(mIso[2], 10);
+        if (isoM >= 1 && isoM <= 12) {
+          year = parseInt(mIso[1], 10);
+          month = isoM;
+        }
+      }
+
+      // 2. DD/MM/YYYY atau DD-MM-YYYY
+      if (!year) {
+        var mDmy = str.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})(?:\s+.*)?$/);
+        if (mDmy) {
+          var a1 = parseInt(mDmy[1], 10);
+          var a2 = parseInt(mDmy[2], 10);
+          var aY = parseInt(mDmy[3], 10);
+          if (a2 >= 1 && a2 <= 12) { month = a2; year = aY; }
+          else if (a1 >= 1 && a1 <= 12) { month = a1; year = aY; }
+        }
+      }
+
+      // 3. MM-YY atau MM-YYYY
+      if (!year) {
+        var mMmYy = str.match(/^(\d{1,2})[-/.](\d{2,4})$/);
+        if (mMmYy) {
+          var p1 = parseInt(mMmYy[1], 10);
+          var p2 = parseInt(mMmYy[2], 10);
+          if (p1 >= 1 && p1 <= 12) {
+            month = p1;
+            year = p2 < 100 ? (2000 + p2) : p2;
+          }
+        }
+      }
+
+      // 4. NamaBulan-YY / NamaBulan YYYY / DD-Mon-YY
+      if (!year) {
+        var monthMap = {
+          "jan": 1, "januari": 1, "january": 1,
+          "feb": 2, "februari": 2, "february": 2,
+          "mar": 3, "maret": 3, "march": 3,
+          "apr": 4, "april": 4,
+          "mei": 5, "may": 5,
+          "jun": 6, "juni": 6, "june": 6,
+          "jul": 7, "juli": 7, "july": 7,
+          "agu": 8, "agt": 8, "agustus": 8, "aug": 8, "august": 8,
+          "sep": 9, "sept": 9, "september": 9,
+          "okt": 10, "oct": 10, "oktober": 10, "october": 10,
+          "nov": 11, "november": 11,
+          "des": 12, "dec": 12, "desember": 12, "december": 12
+        };
+        var partsTxt = str.toLowerCase().replace(/[^a-z0-9]/g, " ").trim().split(/\s+/);
+        var foundMonth = 0;
+        var foundYear4 = 0;
+        var foundYear2 = 0;
+        for (var i = 0; i < partsTxt.length; i++) {
+          var w = partsTxt[i];
+          if (monthMap[w]) foundMonth = monthMap[w];
+          else if (/^\d{4}$/.test(w)) foundYear4 = parseInt(w, 10);
+          else if (/^\d{2}$/.test(w)) foundYear2 = 2000 + parseInt(w, 10);
+        }
+        var ry = foundYear4 || foundYear2;
+        if (foundMonth && ry) {
+          month = foundMonth;
+          year = ry;
+        }
+      }
+
+      if (year && month >= 1 && month <= 12) {
+        return year + "-" + (month < 10 ? "0" : "") + month;
+      }
+      return str;
+    }
+
+    /**
+     * Composite Key Absensi: "<NormalizedNIK>|<YYYY-MM>" (contoh: "2107240241|2026-12")
+     */
+    function makeCompositeAttendanceKey(nik, periode) {
+      var nk = normalizeNik(nik);
+      var pk = normalizePeriodKeyClient(periode);
+      if (!nk || !pk) return "";
+      return nk + "|" + pk;
+    }
+
+    /**
+     * Lookup ketat absensi berdasarkan Composite Key (NIK + Periode).
+     * TIDAK PERNAH fallback ke periode lain apabila data periode terpilih tidak ditemukan.
+     */
+    function findAttendanceByCompositeKey(nik, targetPeriod) {
+      var targetPeriodKey = normalizePeriodKeyClient(targetPeriod || appState.selectedPeriode);
+      var targetCKey = makeCompositeAttendanceKey(nik, targetPeriodKey);
+      if (!targetCKey || !targetPeriodKey) return null;
+
+      // 1. Cek appState.absensi (hanya bila periodenya cocok ketat dengan targetPeriodKey)
+      if (Array.isArray(appState.absensi) && appState.absensi.length > 0 && (!appState.absensiPeriode || appState.absensiPeriode === targetPeriodKey)) {
+        for (var i = 0; i < appState.absensi.length; i++) {
+          var a = appState.absensi[i];
+          if (!a) continue;
+          var aKey = makeCompositeAttendanceKey(a.karyawanId, a.periodeKey || a.periode || a.rawPeriode);
+          if (aKey === targetCKey) return a;
+        }
+      }
+
+      // 2. Cek appState.dashboardData (hanya bila dashboardPeriode cocok ketat dengan targetPeriodKey)
+      var d = appState.dashboardData;
+      var dashPeriodKey = normalizePeriodKeyClient(appState.dashboardPeriode || (d && (d.activePeriodeKey || d.defaultPeriode)));
+      if (d && dashPeriodKey === targetPeriodKey) {
+        if (Array.isArray(d.allAbsensi)) {
+          for (var j = 0; j < d.allAbsensi.length; j++) {
+            var a2 = d.allAbsensi[j];
+            if (!a2) continue;
+            var a2Key = makeCompositeAttendanceKey(a2.karyawanId, a2.periodeKey || a2.periode || a2.rawPeriode);
+            if (a2Key === targetCKey) return a2;
+          }
+        }
+        if (Array.isArray(d.belowStandard)) {
+          for (var m = 0; m < d.belowStandard.length; m++) {
+            var a3 = d.belowStandard[m];
+            if (!a3) continue;
+            var a3Key = makeCompositeAttendanceKey(a3.karyawanId, a3.periodeKey || a3.periode || a3.rawPeriode);
+            if (a3Key === targetCKey) return a3;
+          }
+        }
+      }
+
+      return null;
     }
 
     function escapeHtml(str) {
@@ -2743,20 +2947,48 @@
     }
 
     /**
+     * Mengambil StatusRasio langsung dari LogAbsensi (tanpa menghitung ulang bila sudah tersedia)
+     */
+    function resolveAttendanceStatus(a) {
+      if (!isValidAttendanceDenominator(a)) return "Belum Ada Data";
+      var st = (a && a.statusRasio) ? String(a.statusRasio).trim().toLowerCase() : "";
+      if (st === "below standard") return "Below Standard";
+      if (st === "within standard") return "Within Standard";
+      return parseFloat(a.ratio) < 98.0 ? "Below Standard" : "Within Standard";
+    }
+
+    /**
+     * Menampilkan teks AttendanceRatio verbatim dari LogAbsensi (cth: "13%", "100%", "97.5%", "N/A")
+     * Mencegah pembulatan paksa yang mengubah tampilan nilai ATR individual.
+     */
+    function formatIndividualAtrDisplay(a) {
+      if (!isValidAttendanceDenominator(a)) return "N/A";
+      if (a && a.ratioDisplay && String(a.ratioDisplay).trim() !== "" && String(a.ratioDisplay).trim().toUpperCase() !== "N/A") {
+        return String(a.ratioDisplay).trim();
+      }
+      var rNum = parseFloat(a.ratio);
+      return (Math.round(rNum * 100) / 100) + "%";
+    }
+
+    /**
      * Sinkronisasi latar belakang jika backend GAS lama belum menyertakan allAbsensi di payload dashboard
      */
     var _bgAttendanceFetchPeriod = "";
     async function ensureFullPeriodAttendanceLoaded(targetPeriod) {
-      if (!targetPeriod || _bgAttendanceFetchPeriod === targetPeriod) return;
-      _bgAttendanceFetchPeriod = targetPeriod;
+      var targetPeriodKey = normalizePeriodKeyClient(targetPeriod);
+      if (!targetPeriodKey || _bgAttendanceFetchPeriod === targetPeriodKey) return;
+      _bgAttendanceFetchPeriod = targetPeriodKey;
       try {
         var res = await callApi("attendance", {
-          params: { periode: targetPeriod }
+          params: { periode: targetPeriodKey }
         });
         if (res && res.success && Array.isArray(res.data)) {
+          // Abaikan bila pengguna sudah berpindah ke periode lain
+          if (normalizePeriodKeyClient(appState.selectedPeriode) !== targetPeriodKey) return;
           appState.absensi = res.data;
+          appState.absensiPeriode = targetPeriodKey;
           appState.loadedTabs.absensi = true;
-          if (appState.selectedPeriode === targetPeriod && appState.activeTab === "dashboard") {
+          if (appState.activeTab === "dashboard") {
             var masterRows = buildDashboardMasterList();
             populateDashboardDeptFilter(masterRows);
             onFilterDashboardChange();
@@ -2771,45 +3003,47 @@
 
     /**
      * Membangun dataset gabungan MENYELURUH (SINGLE SOURCE OF TRUTH: 100% Populasi DataKaryawan + LogAbsensi periode terpilih)
-     * - Menghubungkan seluruh record berdasarkan Primary Key NIK yang dinormalisasi (tanpa spasi)
+     * - Menghubungkan presensi STRICT menggunakan COMPOSITE KEY: NormalizedNIK + "|" + NormalizedPeriode (YYYY-MM)
      * - Seluruh identitas & organisasi (Nama, Jabatan, Departemen, Gender) WAJIB mengikuti DataKaryawan
+     * - Seluruh nilai presensi, AttendanceRatio, & StatusRasio WAJIB mengikuti LogAbsensi periode terpilih (NOL fallback periode lain)
      * - Data absensi yang NIK-nya tidak ditemukan pada DataKaryawan TIDAK ditambahkan ke populasi manpower aktif
      * - Departemen kosong TIDAK pernah ditetapkan sebagai "Umum"
      */
     function buildDashboardMasterList() {
       var d = appState.dashboardData || {};
-      var absMap = {};
+      var activePeriodKey = normalizePeriodKeyClient(appState.selectedPeriode || appState.dashboardPeriode || d.activePeriodeKey || d.defaultPeriode);
+      var dashPeriodKey = normalizePeriodKeyClient(appState.dashboardPeriode || d.activePeriodeKey || d.defaultPeriode);
+      var absMapByComposite = {};
 
       function registerAbsList(arr) {
-        if (!Array.isArray(arr)) return;
+        if (!Array.isArray(arr) || !activePeriodKey) return;
         for (var i = 0; i < arr.length; i++) {
           var item = arr[i];
           if (!item || !item.karyawanId) continue;
-          var key = normalizeNik(item.karyawanId);
-          if (!key) continue;
-          // Utamakan record dengan data presensi valid (hariKerja > 0) jika ada duplikat sumber
-          if (!absMap[key] || (parseInt(item.hariKerja, 10) > 0 && !(parseInt(absMap[key].hariKerja, 10) > 0))) {
-            absMap[key] = item;
+          var itemPeriodKey = normalizePeriodKeyClient(item.periodeKey || item.periode || item.rawPeriode);
+          // STRICT: Tolak record absensi dari periode lain agar tidak pernah bocor lintas periode
+          if (!itemPeriodKey || itemPeriodKey !== activePeriodKey) continue;
+          var cKey = makeCompositeAttendanceKey(item.karyawanId, itemPeriodKey);
+          if (!cKey) continue;
+          // Utamakan record dengan data presensi valid (hariKerja > 0) jika ada duplikat sumber pada periode sama
+          if (!absMapByComposite[cKey] || (parseInt(item.hariKerja, 10) > 0 && !(parseInt(absMapByComposite[cKey].hariKerja, 10) > 0))) {
+            absMapByComposite[cKey] = item;
           }
         }
       }
 
-      // 1. Kumpulkan data absensi periode aktif (hanya untuk dipasangkan ke master DataKaryawan by NIK)
-      if (d.allAbsensi && d.allAbsensi.length > 0) {
+      // 1. Kumpulkan data absensi HANYA jika periodenya cocok ketat dengan activePeriodKey
+      if (d.allAbsensi && d.allAbsensi.length > 0 && (!dashPeriodKey || dashPeriodKey === activePeriodKey)) {
         registerAbsList(d.allAbsensi);
       }
-      if (appState.absensi && appState.absensi.length > 0) {
-        var periodAbs = appState.absensi.filter(function (a) {
-          var aKey = a.periodeKey || a.periode;
-          return !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
-        });
-        registerAbsList(periodAbs);
+      if (appState.absensi && appState.absensi.length > 0 && (!appState.absensiPeriode || appState.absensiPeriode === activePeriodKey)) {
+        registerAbsList(appState.absensi);
       }
-      if (d.belowStandard && d.belowStandard.length > 0) {
+      if (d.belowStandard && d.belowStandard.length > 0 && (!dashPeriodKey || dashPeriodKey === activePeriodKey)) {
         registerAbsList(d.belowStandard);
       }
 
-      // 2. Sumber populasi tunggal: DataKaryawan (utamakan karyawanLookup terbaru dari dashboard atau appState.karyawan bila sudah sync)
+      // 2. Sumber populasi tunggal: DataKaryawan
       var empSources = [];
       if (d.karyawanLookup && d.karyawanLookup.length > 0) {
         empSources = d.karyawanLookup;
@@ -2834,15 +3068,19 @@
         var masterJab = String(fullRef.jabatan || k.jabatan || "").trim() || "-";
         var masterGender = normalizeGenderClient(fullRef.gender || k.gender);
 
-        var abs = absMap[nikKey];
+        var empCompositeKey = activePeriodKey ? (nikKey + "|" + activePeriodKey) : "";
+        var abs = empCompositeKey ? absMapByComposite[empCompositeKey] : null;
         if (abs) {
           merged.push({
+            id: empCompositeKey,
+            compositeKey: empCompositeKey,
             karyawanId: cleanId,
             nama: masterNama || "Pegawai",
             departemen: masterDept,
             jabatan: masterJab,
             gender: masterGender,
-            periode: abs.periode || appState.selectedPeriode,
+            periode: activePeriodKey,
+            periodeKey: activePeriodKey,
             hariKerja: parseInt(abs.hariKerja, 10) || 0,
             hadir: parseInt(abs.hadir, 10) || 0,
             off: parseInt(abs.off, 10) || 0,
@@ -2851,6 +3089,7 @@
             izin: parseInt(abs.izin, 10) || 0,
             alpa: parseInt(abs.alpa, 10) || 0,
             ratio: abs.ratio,
+            ratioDisplay: abs.ratioDisplay || "",
             statusRasio: abs.statusRasio || "",
             dataAnomaly: abs.dataAnomaly || "",
             catatan: abs.catatan || "",
@@ -2858,14 +3097,17 @@
           });
         } else {
           // Pegawai dari DataKaryawan yang belum memiliki catatan absensi pada periode terpilih:
-          // Tetap dihitung sebagai manpower dengan status "Belum Ada Data" & ATR N/A (BUKAN 0% / Alpa)
+          // Tetap dihitung sebagai manpower dengan status "Belum Ada Data" & ATR N/A (BUKAN 0% / Alpa, BUKAN periode lalu)
           merged.push({
+            id: empCompositeKey || cleanId,
+            compositeKey: empCompositeKey,
             karyawanId: cleanId,
             nama: masterNama || "Pegawai",
             departemen: masterDept,
             jabatan: masterJab,
             gender: masterGender,
-            periode: appState.selectedPeriode,
+            periode: activePeriodKey,
+            periodeKey: activePeriodKey,
             hariKerja: 0,
             hadir: 0,
             off: 0,
@@ -2874,6 +3116,7 @@
             izin: 0,
             alpa: 0,
             ratio: null,
+            ratioDisplay: "N/A",
             statusRasio: "Belum Ada Data",
             dataAnomaly: "",
             catatan: "",
@@ -2973,8 +3216,9 @@
       var html = rowsToDisplay.map(function (a) {
         var k = appState.karyawanMap[a.karyawanId] || appState.karyawanMap[normalizeNik(a.karyawanId)] || { nama: a.nama || "Pegawai", id: a.karyawanId, departemen: a.departemen, jabatan: a.jabatan };
         var hasValidAtr = isValidAttendanceDenominator(a);
-        var ratioVal = hasValidAtr ? parseFloat(a.ratio) : null;
-        var isBelow = hasValidAtr && ratioVal < 98.0;
+        var resolvedSt = resolveAttendanceStatus(a);
+        var isBelow = (resolvedSt === "Below Standard");
+        var atrTextDisplay = formatIndividualAtrDisplay(a);
         var kidEsc = escapeJsStr(a.karyawanId);
 
         // Deteksi anomali 0 hari hadir padahal S/I/A tidak mencakup seluruh hari kerja (frontend safeguard)
@@ -2994,12 +3238,12 @@
         } else if (isBelow) {
           atrBadgeHtml = '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800 shadow-sm">' +
             '<svg class="w-3 h-3 mr-1 text-rose-600 dark:text-rose-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M8.257 3.099c.765-1.36 2.722-1.36 3.486 0l5.58 9.92c.75 1.334-.213 2.98-1.742 2.98H4.42c-1.53 0-2.493-1.646-1.743-2.98l5.58-9.92zM11 13a1 1 0 11-2 0 1 1 0 012 0zm-1-8a1 1 0 00-1 1v3a1 1 0 002 0V6a1 1 0 00-1-1z" clip-rule="evenodd"/></svg>' +
-            ratioVal.toFixed(0) + '% (Below Standard)' +
+            escapeHtml(atrTextDisplay) + ' (Below Standard)' +
             '</span>';
         } else {
           atrBadgeHtml = '<span class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 shadow-sm">' +
             '<svg class="w-3 h-3 mr-1 text-emerald-600 dark:text-emerald-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>' +
-            ratioVal.toFixed(0) + '% (Within Standard)' +
+            escapeHtml(atrTextDisplay) + ' (Within Standard)' +
             '</span>';
         }
 
@@ -3093,9 +3337,9 @@
       // Sinkronkan 3 Diagram & Summary Manpower terhadap Filter Periode + Filter Departemen
       renderManpowerOverview(deptVal);
 
-      // Kumpulkan kategori Below Standard yang valid (denominator Hari Kerja > 0 dan ATR < 98%)
+      // Kumpulkan kategori Below Standard langsung berdasarkan StatusRasio LogAbsensi
       var validBelowRows = masterRows.filter(function (a) {
-        return isValidAttendanceDenominator(a) && parseFloat(a.ratio) < 98.0;
+        return resolveAttendanceStatus(a) === "Below Standard";
       });
       var totalBelow = validBelowRows.length;
 
@@ -3115,12 +3359,11 @@
 
       // Kondisi Pencarian / Filter Aktif: Cari ke SELURUH dataset DataKaryawan + LogAbsensi tanpa batasan 5 baris
       var filtered = masterRows.filter(function (a) {
-        var hasValidAtr = isValidAttendanceDenominator(a);
-        var rVal = hasValidAtr ? parseFloat(a.ratio) : null;
+        var rowSt = resolveAttendanceStatus(a);
 
         // Filter Status ATR
-        if (catVal === "below" && !(hasValidAtr && rVal < 98.0)) return false;
-        if (catVal === "within" && !(hasValidAtr && rVal >= 98.0)) return false;
+        if (catVal === "below" && rowSt !== "Below Standard") return false;
+        if (catVal === "within" && rowSt !== "Within Standard") return false;
 
         // Filter Departemen
         var rowDept = sanitizeDeptName(a.departemen);
@@ -4667,12 +4910,20 @@
       }
 
       try {
-        // Pastikan dataset absensi lengkap periode berjalan sudah termuat jika backend belum menyertakan allAbsensi
+        // Pastikan dataset absensi periode terpilih sudah termuat dan cocok ketat dengan selectedPeriode
         var d = appState.dashboardData || {};
-        if (d.summary && d.summary.hasAttendanceData && (!d.allAbsensi || d.allAbsensi.length === 0) && !appState.loadedTabs.absensi) {
-          var resAbs = await callApi("attendance", { params: { periode: appState.selectedPeriode } });
+        var activePeriodKey = normalizePeriodKeyClient(appState.selectedPeriode);
+        var dashPeriodKey = normalizePeriodKeyClient(appState.dashboardPeriode || d.activePeriodeKey || d.defaultPeriode);
+        var needPeriodFetch = (
+          (dashPeriodKey !== activePeriodKey) ||
+          (d.summary && d.summary.hasAttendanceData && (!d.allAbsensi || d.allAbsensi.length === 0))
+        ) && (appState.absensiPeriode !== activePeriodKey);
+
+        if (needPeriodFetch && activePeriodKey) {
+          var resAbs = await callApi("attendance", { params: { periode: activePeriodKey } });
           if (resAbs && resAbs.success && Array.isArray(resAbs.data)) {
             appState.absensi = resAbs.data;
+            appState.absensiPeriode = activePeriodKey;
             appState.loadedTabs.absensi = true;
           }
         }
@@ -4716,7 +4967,7 @@
             var rNum = parseFloat(row.ratio);
             validCount++;
             ratioSum += rNum;
-            if (rNum < 98.0) belowCount++;
+            if (resolveAttendanceStatus(row) === "Below Standard") belowCount++;
             else withinCount++;
           } else {
             naCount++;
@@ -4842,10 +5093,8 @@
 
         // 3. Tabel Detail Karyawan Departemen (AutoTable)
         var tableBody = deptRows.map(function (row, idx) {
-          var valid = isValidAttendanceDenominator(row);
-          var rVal = valid ? parseFloat(row.ratio) : null;
-          var statusText = !valid ? "Belum Ada Data" : (rVal < 98.0 ? "Below Standard" : "Within Standard");
-          var atrText = valid ? (rVal.toFixed(0) + "%") : "N/A";
+          var statusText = resolveAttendanceStatus(row);
+          var atrText = formatIndividualAtrDisplay(row);
           return [
             idx + 1,
             row.karyawanId || "-",
@@ -5001,6 +5250,7 @@
               var searchKey = document.getElementById("searchAbsensi").value.toLowerCase().trim();
 
               var hasMasterIndex = Object.keys(appState.karyawanMap || {}).length > 0;
+              var activePeriodKey = normalizePeriodKeyClient(appState.selectedPeriode);
 
               var normalizedRows = (appState.absensi || []).reduce(function (acc, a) {
                 var aNikKey = normalizeNik(a.karyawanId);
@@ -5008,8 +5258,9 @@
                 // Jika master index tersedia, pastikan NIK yatim tidak masuk populasi aktif
                 if (hasMasterIndex && !masterRef) return acc;
 
-                var aKey = a.periodeKey || a.periode;
-                var matchPeriode = !appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode;
+                var aPeriodKey = normalizePeriodKeyClient(a.periodeKey || a.periode || a.rawPeriode);
+                // STRICT: Hanya baris dari periode aktif yang tampil (NOL data lintas periode)
+                var matchPeriode = !activePeriodKey || aPeriodKey === activePeriodKey;
                 if (!matchPeriode) return acc;
 
                 var effNama = (masterRef && masterRef.nama) ? masterRef.nama : (a.nama || "");
@@ -5017,8 +5268,7 @@
                 var effJab = (masterRef && masterRef.jabatan) ? masterRef.jabatan : (a.jabatan || "");
                 var effId = (masterRef && masterRef.id) ? masterRef.id : cleanNikDisplay(a.karyawanId);
 
-                var hasValidAtr = isValidAttendanceDenominator(a);
-                var effStatus = !hasValidAtr ? "Belum Ada Data" : (parseFloat(a.ratio) < 98.0 ? "Below Standard" : "Within Standard");
+                var effStatus = resolveAttendanceStatus(a);
 
                 var matchDept = !deptFilter || effDept === deptFilter;
                 var matchStatus = !statusFilter || effStatus === statusFilter;
@@ -5048,8 +5298,9 @@
 
               var rowsHtml = normalizedRows.map(function (a) {
                 var hasValidAtr = isValidAttendanceDenominator(a);
-                var ratioVal = hasValidAtr ? parseFloat(a.ratio) : null;
-                var isBelow = hasValidAtr && ratioVal < 98.0;
+                var effStRow = resolveAttendanceStatus(a);
+                var isBelow = (effStRow === "Below Standard");
+                var atrTextCell = formatIndividualAtrDisplay(a);
                 var kidEsc = escapeJsStr(a.karyawanId);
                 var deptHtml = a.departemen
                   ? '<p class="font-medium text-slate-700 dark:text-slate-200">' + escapeHtml(a.departemen) + '</p>'
@@ -5073,7 +5324,7 @@
                   '<td class="py-3.5 px-2 text-center text-xs font-bold text-rose-600 dark:text-rose-400">' + (parseInt(a.alpa, 10) || 0) + '</td>' +
                   '<td class="py-3.5 px-3 text-center">' +
                   (hasValidAtr
-                    ? '<span class="font-bold ' + (isBelow ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') + '">' + ratioVal.toFixed(0) + '%</span>'
+                    ? '<span class="font-bold ' + (isBelow ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400') + '">' + escapeHtml(atrTextCell) + '</span>'
                     : '<span class="font-bold text-slate-500 dark:text-slate-400">N/A</span>') +
                   '</td>' +
                   '<td class="py-3.5 px-3 text-center">' +
@@ -5273,22 +5524,25 @@
                   }).catch(function (err) { console.warn("Sync reports for PDF:", err); })
                 );
               }
-              var hasAbsInState = appState.absensi.some(function (a) {
-                var aKey = a.periodeKey || a.periode;
-                return normalizeNik(a.karyawanId) === targetNik &&
-                  (!appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode);
-              }) || (appState.dashboardData && Array.isArray(appState.dashboardData.allAbsensi) && appState.dashboardData.allAbsensi.some(function (a) {
-                return normalizeNik(a.karyawanId) === targetNik;
-              }));
+              var activePeriodKey = normalizePeriodKeyClient(appState.selectedPeriode);
+              var dashPeriodKey = normalizePeriodKeyClient(appState.dashboardPeriode || (appState.dashboardData && (appState.dashboardData.activePeriodeKey || appState.dashboardData.defaultPeriode)));
 
-              if (!hasAbsInState && !appState.loadedTabs.absensi) {
+              var hasAbsForPeriod = (appState.absensiPeriode === activePeriodKey && appState.loadedTabs.absensi) ||
+                (dashPeriodKey === activePeriodKey && appState.dashboardData && Array.isArray(appState.dashboardData.allAbsensi) && appState.dashboardData.allAbsensi.some(function (a) {
+                  return makeCompositeAttendanceKey(a.karyawanId, a.periodeKey || a.periode || a.rawPeriode) === makeCompositeAttendanceKey(targetNik, activePeriodKey);
+                }));
+
+              if (!hasAbsForPeriod && activePeriodKey) {
                 var bypassA = !!(appState.forceFreshTabs && appState.forceFreshTabs.absensi);
                 fetchTasks.push(
-                  callApi("attendance", { params: { periode: appState.selectedPeriode, bypassCache: bypassA ? "true" : "false" } }).then(function (resA) {
+                  callApi("attendance", { params: { periode: activePeriodKey, bypassCache: bypassA ? "true" : "false" } }).then(function (resA) {
                     if (resA && resA.success && Array.isArray(resA.data)) {
-                      appState.absensi = resA.data;
-                      appState.loadedTabs.absensi = true;
-                      if (appState.forceFreshTabs) appState.forceFreshTabs.absensi = false;
+                      if (normalizePeriodKeyClient(appState.selectedPeriode) === activePeriodKey) {
+                        appState.absensi = resA.data;
+                        appState.absensiPeriode = activePeriodKey;
+                        appState.loadedTabs.absensi = true;
+                        if (appState.forceFreshTabs) appState.forceFreshTabs.absensi = false;
+                      }
                     }
                   }).catch(function (err) { console.warn("Sync attendance for PDF:", err); })
                 );
@@ -5299,47 +5553,41 @@
                 await Promise.all(fetchTasks);
               }
 
-              // Cari profil lengkap karyawan berdasarkan NIK (unique identifier)
+              // Cari profil lengkap karyawan berdasarkan NIK (Single Source of Truth DataKaryawan)
               var k = appState.karyawan.find(function (item) { return normalizeNik(item.id) === targetNik; })
-                || appState.karyawanMap[karyawanId]
-                || appState.karyawanMap[targetNik];
+                || appState.karyawanMap[targetNik]
+                || appState.karyawanMap[karyawanId];
 
               if (!k && appState.dashboardData && Array.isArray(appState.dashboardData.karyawanLookup)) {
                 k = appState.dashboardData.karyawanLookup.find(function (item) { return normalizeNik(item.id) === targetNik; });
               }
               if (!k) {
-                var aRef = appState.absensi.find(function (item) { return normalizeNik(item.karyawanId) === targetNik; })
-                  || (appState.dashboardData && appState.dashboardData.allAbsensi && appState.dashboardData.allAbsensi.find(function (item) { return normalizeNik(item.karyawanId) === targetNik; }));
-                if (aRef) {
-                  k = { id: aRef.karyawanId, nama: aRef.nama, jabatan: aRef.jabatan, departemen: aRef.departemen, status: "Tetap", email: "-", masaKerja: "-", telepon: "-" };
-                } else {
-                  showToast("Data pegawai dengan NIK " + karyawanId + " tidak ditemukan.", "error");
-                  return;
-                }
+                showToast("Data pegawai dengan NIK " + karyawanId + " tidak ditemukan pada DataKaryawan.", "error");
+                return;
               }
 
               // Catat pegawai dan periode aktif untuk penamaan file PDF
+              var periodeLabelText = getSelectedPeriodeLabel() || activePeriodKey || "-";
               appState.activeReportEmployee = k;
-              appState.activeReportPeriod = appState.selectedPeriode;
+              appState.activeReportPeriod = periodeLabelText;
 
-              // Ambil data presensi periode terpilih berdasarkan NIK
-              var abs = appState.absensi.find(function (a) {
-                var aKey = a.periodeKey || a.periode;
-                return normalizeNik(a.karyawanId) === targetNik &&
-                  (!appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode);
-              });
-              if (!abs && appState.dashboardData && appState.dashboardData.allAbsensi) {
-                abs = appState.dashboardData.allAbsensi.find(function (a) {
-                  return normalizeNik(a.karyawanId) === targetNik;
-                });
-              }
-              if (!abs && appState.dashboardData && appState.dashboardData.belowStandard) {
-                abs = appState.dashboardData.belowStandard.find(function (a) {
-                  return normalizeNik(a.karyawanId) === targetNik;
-                });
-              }
+              // STRICT COMPOSITE KEY LOOKUP: NIK + Periode Terpilih (NOL fallback ke periode lain!)
+              var abs = findAttendanceByCompositeKey(targetNik, activePeriodKey);
               if (!abs) {
-                abs = { hariKerja: 0, hadir: 0, off: 0, cuti: 0, sakit: 0, izin: 0, alpa: 0, ratio: null, statusRasio: "Belum Ada Data", catatan: "-" };
+                abs = {
+                  hariKerja: 0,
+                  hadir: 0,
+                  off: 0,
+                  cuti: 0,
+                  sakit: 0,
+                  izin: 0,
+                  alpa: 0,
+                  ratio: null,
+                  statusRasio: "Belum Ada Data",
+                  catatan: "-",
+                  periode: activePeriodKey,
+                  periodeKey: activePeriodKey
+                };
               }
 
               var kronologiRaport = appState.raport.filter(function (r) {
@@ -5348,15 +5596,15 @@
 
               var hasValidAtr = isValidAttendanceDenominator(abs);
               var ratioVal = hasValidAtr ? parseFloat(abs.ratio) : null;
-              var isBelow = hasValidAtr && ratioVal < 98.0;
-              var periodeLabelText = getSelectedPeriodeLabel() || appState.selectedPeriode || "-";
+              var isBelow = hasValidAtr && ((abs.statusRasio === "Below Standard") || (abs.statusRasio !== "Within Standard" && ratioVal < 98.0));
 
               // Simpan snapshot aktif agar tombol Download PDF Langsung (jsPDF A4 Portrait) 100% sinkron
               appState.activeReportSnapshot = {
                 k: k,
                 abs: abs,
                 kronologiRaport: kronologiRaport,
-                periodeLabel: periodeLabelText
+                periodeLabel: periodeLabelText,
+                periodeKey: activePeriodKey
               };
 
               var logoSrcHtml = (_ptblLogoAssetCache && _ptblLogoAssetCache.dataUrl)
@@ -5375,7 +5623,7 @@
                 '</div>' +
                 '<div class="text-right">' +
                 '<h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-900">RAPORT KEDISIPLINAN PEGAWAI</h3>' +
-                '<p class="text-[11px] text-slate-600 font-medium mt-0.5">Periode: ' + escapeHtml(appState.selectedPeriode) + '</p>' +
+                '<p class="text-[11px] text-slate-600 font-medium mt-0.5">Periode: ' + escapeHtml(periodeLabelText) + '</p>' +
                 '<p class="text-[10px] text-slate-400 mt-0.5">Dicetak: ' + new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) + '</p>' +
                 '</div>' +
                 '</div>' +
@@ -5397,7 +5645,7 @@
 
                 '<!-- REKAPITULASI PRESENSI & ATTENDANCE RATIO -->' +
                 '<div class="mb-6 avoid-break">' +
-                '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 border-b border-slate-200 pb-1">II. Rekapitulasi Presensi & Attendance Ratio Periode ' + escapeHtml(appState.selectedPeriode) + '</h3>' +
+                '<h3 class="text-xs font-bold uppercase tracking-wider text-slate-700 mb-3 border-b border-slate-200 pb-1">II. Rekapitulasi Presensi & Attendance Ratio Periode ' + escapeHtml(periodeLabelText) + '</h3>' +
                 '<table class="w-full text-xs text-left border border-slate-200">' +
                 '<thead class="bg-slate-100 border-b border-slate-200">' +
                 '<tr>' +
@@ -5422,7 +5670,7 @@
                 '<td class="py-3 px-2 border-r border-slate-200 text-blue-700">' + (parseInt(abs.izin, 10) || 0) + ' Hari</td>' +
                 '<td class="py-3 px-2 border-r border-slate-200 text-rose-700 font-bold">' + (parseInt(abs.alpa, 10) || 0) + ' Hari</td>' +
                 '<td class="py-3 px-2 border-r border-slate-200 font-bold ' + (!hasValidAtr ? 'text-slate-500' : (isBelow ? 'text-rose-600' : 'text-emerald-600')) + '">' +
-                (hasValidAtr ? (ratioVal.toFixed(0) + '%') : 'N/A') +
+                escapeHtml(formatIndividualAtrDisplay(abs)) +
                 '</td>' +
                 '<td class="py-3 px-2">' +
                 '<span class="inline-block px-2.5 py-1 rounded-full font-bold text-xs ' +
@@ -5511,8 +5759,8 @@
         var printedDate = new Date().toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" });
 
         var hasValidAtr = isValidAttendanceDenominator(abs);
-        var ratioVal = hasValidAtr ? parseFloat(abs.ratio) : null;
-        var isBelow = hasValidAtr && ratioVal < 98.0;
+        var resolvedSnapSt = resolveAttendanceStatus(abs);
+        var isBelow = (resolvedSnapSt === "Below Standard");
 
         var JsPDFCtor = window.jspdf.jsPDF;
         var doc = new JsPDFCtor({ orientation: "portrait", unit: "mm", format: "a4" });
@@ -5599,7 +5847,7 @@
         doc.text("II. REKAPITULASI PRESENSI & ATTENDANCE RATIO PERIODE " + periodeLabel.toUpperCase(), marginX, curY);
 
         var statusLabel = !hasValidAtr ? "N/A (Belum Ada Data)" : (isBelow ? "Below Standard (<98%)" : "Within Standard (>=98%)");
-        var atrStr = hasValidAtr ? (ratioVal.toFixed(0) + "%") : "N/A";
+        var atrStr = formatIndividualAtrDisplay(abs);
 
         doc.autoTable({
           startY: curY + 2.5,
@@ -5879,14 +6127,13 @@
                   closeModalAbsensi();
                   showToast(res.message || "Presensi berhasil disimpan!", "success");
                   var savedData = res.data || payload;
-                  var savedNik = normalizeNik(savedData.karyawanId);
+                  var savedCKey = makeCompositeAttendanceKey(savedData.karyawanId, savedData.periodeKey || savedData.periode);
                   var idx = appState.absensi.findIndex(function (a) {
-                    var aKey = a.periodeKey || a.periode;
-                    return normalizeNik(a.karyawanId) === savedNik && (aKey === savedData.periode || a.periode === savedData.periode || aKey === appState.selectedPeriode);
+                    return makeCompositeAttendanceKey(a.karyawanId, a.periodeKey || a.periode) === savedCKey;
                   });
                   if (idx >= 0) {
                     appState.absensi[idx] = savedData;
-                  } else {
+                  } else if (normalizePeriodKeyClient(savedData.periodeKey || savedData.periode) === normalizePeriodKeyClient(appState.selectedPeriode)) {
                     appState.absensi.unshift(savedData);
                   }
                   renderAbsensiTable();
@@ -5906,12 +6153,8 @@
             }
 
     function editAbsensi(karyawanId) {
-              var targetNik = normalizeNik(karyawanId);
-              var item = appState.absensi.find(function (a) {
-                var aKey = a.periodeKey || a.periode;
-                return normalizeNik(a.karyawanId) === targetNik &&
-                  (!appState.selectedPeriode || aKey === appState.selectedPeriode || a.periode === appState.selectedPeriode || a.rawPeriode === appState.selectedPeriode);
-              });
+              var activePeriodKey = normalizePeriodKeyClient(appState.selectedPeriode);
+              var item = findAttendanceByCompositeKey(karyawanId, activePeriodKey);
               if (item) openModalAbsensi(item);
             }
 
